@@ -1,0 +1,14 @@
+{
+  "name": "@pdm-tools/pwa-editor",
+  "version": "0.1.0-alpha",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@pdm-tools/core": "0.1.0-alpha"
+  }
+}

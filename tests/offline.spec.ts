@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const DIST_DIR = path.resolve('packages/pwa-editor/dist');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
+};
+
+function startSubpathServer() {
+  const server = http.createServer((req, res) => {
+    const reqUrl = (req.url ?? '/').split('?')[0] ?? '/';
+    const stripped = reqUrl.startsWith('/pdm-tools/') ? reqUrl.slice('/pdm-tools/'.length) : reqUrl;
+    const relPath = stripped === '' || stripped === '/' ? 'index.html' : stripped;
+    const target = path.join(DIST_DIR, relPath);
+
+    if (!target.startsWith(DIST_DIR) || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+
+    const ext = path.extname(target);
+    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
+    fs.createReadStream(target).pipe(res);
+  });
+
+  return new Promise<{ url: string; close: () => Promise<void> }>((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 4173;
+      resolve({
+        url: `http://127.0.0.1:${port}/pdm-tools/`,
+        close: () => new Promise((done) => server.close(() => done())),
+      });
+    });
+  });
+}
+
+test('Gate G-05: Offline PWA Boot, Edit & Export under subpath', async ({ page, context }) => {
+  const server = await startSubpathServer();
+  const failedRequests: string[] = [];
+
+  page.on('requestfailed', (req) => {
+    failedRequests.push(`${req.url()} (${req.failure()?.errorText ?? 'failed'})`);
+  });
+
+  try {
+    await page.goto(server.url, { waitUntil: 'networkidle' });
+
+    // Wait for service worker to take control of the page.
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
+    const editor = page.locator('textarea.pmd-body-editor');
+    await expect(editor).toBeVisible();
+
+    await editor.fill('# Offline Test\n\nEdited while offline.\n');
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Export .pmd' }).click(),
+    ]);
+
+    const stream = await download.createReadStream();
+    let downloadedText = '';
+    if (stream) {
+      for await (const chunk of stream) {
+        downloadedText += chunk.toString();
+      }
+    }
+
+    expect(downloadedText).toContain('Edited while offline.');
+    expect(downloadedText.endsWith('%PMD:end\n')).toBe(true);
+    expect(failedRequests).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});

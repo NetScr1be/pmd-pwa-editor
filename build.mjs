@@ -1,0 +1,47 @@
+/**
+ * Build script for `@pdm-tools/pwa-editor`.
+ * Copies static `./` assets to `dist/`, bundles `src/app.ts`, and emits `.sha256` checksums.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import esbuild from 'esbuild';
+
+const pwaRoot = path.resolve(import.meta.dirname);
+const publicDir = path.join(pwaRoot, 'public');
+const distDir = path.join(pwaRoot, 'dist');
+
+fs.rmSync(distDir, { recursive: true, force: true });
+fs.mkdirSync(distDir, { recursive: true });
+fs.cpSync(publicDir, distDir, { recursive: true });
+
+await esbuild.build({
+  entryPoints: [path.join(pwaRoot, 'src/app.ts')],
+  bundle: true,
+  outfile: path.join(distDir, 'app.js'),
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2022',
+  sourcemap: false,
+  logLevel: 'info',
+});
+
+function collectFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...collectFiles(full));
+    } else if (!entry.name.endsWith('.sha256')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+const distFiles = collectFiles(distDir);
+execFileSync(
+  process.execPath,
+  [path.resolve(pwaRoot, '../../scripts/write-checksums.mjs'), ...distFiles],
+  { stdio: 'inherit' },
+);
