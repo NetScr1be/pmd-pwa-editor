@@ -1,5 +1,5 @@
 /**
- * Build script for `@pdm-tools/pwa-editor`.
+ * Build script for `@pmd-tools/pwa-editor`.
  * Copies static `./` assets to `dist/`, bundles `src/app.ts`, and emits `.sha256` checksums.
  */
 import { execFileSync } from 'node:child_process';

@@ -16,7 +16,7 @@ const MIME_TYPES = {
 function startSubpathServer() {
   const server = http.createServer((req, res) => {
     const reqUrl = (req.url ?? '/').split('?')[0] ?? '/';
-    const stripped = reqUrl.startsWith('/pdm-tools/') ? reqUrl.slice('/pdm-tools/'.length) : reqUrl;
+    const stripped = reqUrl.startsWith('/pmd-tools/') ? reqUrl.slice('/pmd-tools/'.length) : reqUrl;
     const relPath = stripped === '' || stripped === '/' ? 'index.html' : stripped;
     const target = path.join(DIST_DIR, relPath);
 
@@ -36,7 +36,7 @@ function startSubpathServer() {
       const addr = server.address();
       const port = typeof addr === 'object' && addr ? addr.port : 4173;
       resolve({
-        url: `http://127.0.0.1:${port}/pdm-tools/`,
+        url: `http://127.0.0.1:${port}/pmd-tools/`,
         close: () => new Promise((done) => server.close(() => done())),
       });
     });

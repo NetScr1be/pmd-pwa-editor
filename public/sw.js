@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pdm-tools-pwa-v0.1.0-alpha';
+const CACHE_NAME = 'pmd-tools-pwa-v0.1.0-alpha';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

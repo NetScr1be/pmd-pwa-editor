@@ -1,5 +1,5 @@
 /**
- * @module @pdm-tools/pwa-editor/app
+ * @module @pmd-tools/pwa-editor/app
  *
  * Offline-first Portable Markdown PWA Editor (`REQ-PWA-01`).
  * Initializes `AuthSlot` with `NoOpAuthProvider`, registers `./sw.js`,
@@ -16,7 +16,7 @@ import {
   type PmdDocument,
   type PmdParseError,
   type PmdWarningCode,
-} from '@pdm-tools/core';
+} from '@pmd-tools/core';
 import { renderPwaShadowPreview } from './render/Preview.js';
 import {
   loadRecoverySnapshot,
@@ -144,7 +144,7 @@ function render(): void {
 
   const brand = document.createElement('div');
   brand.className = 'pmd-pwa-brand';
-  brand.textContent = `PDM-Tools — ${state.fileName}`;
+  brand.textContent = `PMD-Tools — ${state.fileName}`;
   header.appendChild(brand);
 
   const actions = document.createElement('div');
