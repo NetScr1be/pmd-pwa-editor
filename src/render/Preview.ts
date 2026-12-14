@@ -1,8 +1,8 @@
 /**
- * @module @pdm-tools/pwa-editor/render/Preview
+ * @module @pmd-tools/pwa-editor/render/Preview
  *
  * Shared Shadow DOM (`attachShadow({ mode: 'open' })`) Basic Layout Preview adapter
- * for `@pdm-tools/pwa-editor`.
+ * for `@pmd-tools/pwa-editor`.
  */
 
 import {
@@ -10,13 +10,13 @@ import {
   extractFontFaceDescriptors,
   type PmdDocument,
   type PmdWarningCode,
-} from '@pdm-tools/core';
+} from '@pmd-tools/core';
 
 /**
  * Renders a `PmdDocument` inside an isolated Shadow DOM root on `hostElement`.
  *
  * @Purpose Isolates preview typography and styles from PWA shell CSS while rendering embedded assets/fonts.
- * @Invariants Delegates HTML/CSS sanitization to `@pdm-tools/core`; never executes inline scripts.
+ * @Invariants Delegates HTML/CSS sanitization to `@pmd-tools/core`; never executes inline scripts.
  * @Parameters `hostElement` Container DOM node; `document` Parsed `PmdDocument`; `warnings` Active warnings.
  * @FailureModes Reports asset decode errors inside the Shadow DOM without throwing.
  */

@@ -1,15 +1,15 @@
 /**
- * @module @pdm-tools/pwa-editor/storage/local
+ * @module @pmd-tools/pwa-editor/storage/local
  *
  * Local-only file I/O (File System Access API with `<input type="file">` / Blob download fallback)
- * and IndexedDB crash-recovery snapshot storage for `@pdm-tools/pwa-editor`.
+ * and IndexedDB crash-recovery snapshot storage for `@pmd-tools/pwa-editor`.
  */
 
 /**
  * Snapshot record stored in IndexedDB for offline crash recovery.
  *
  * @Purpose Preserves unsaved `.pmd` text across browser reloads or crashes without network sync.
- * @Invariants Always stored locally inside IndexedDB (`pdm-tools-recovery` store).
+ * @Invariants Always stored locally inside IndexedDB (`pmd-tools-recovery` store).
  */
 export interface PmdRecoverySnapshot {
   readonly fileName: string;
@@ -35,7 +35,7 @@ interface WindowWithFilePicker extends Window {
   }) => Promise<FileSystemFileHandleLike[]>;
 }
 
-const DB_NAME = 'pdm-tools-pwa';
+const DB_NAME = 'pmd-tools-pwa';
 const STORE_NAME = 'snapshots';
 const LATEST_KEY = 'latest';
 
