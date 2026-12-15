@@ -127,6 +127,7 @@ export function renderPwaShadowPreview(
     }
   }
 
-  shadow.innerHTML = html + renderSectionCards(documentNode, assets);
+  const parsed = new DOMParser().parseFromString(html + renderSectionCards(documentNode, assets), "text/html");
+  shadow.replaceChildren(...Array.from(parsed.body.childNodes));
   return shadow;
 }
