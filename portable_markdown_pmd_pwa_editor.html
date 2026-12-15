@@ -126,30 +126,6 @@
           >
             Run Round-Trip
           </button>
-          <button
-            id="btn-reset-sample"
-            type="button"
-            title="Discard your edits and restore this sample to its original text"
-            class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-          >
-            Reset Sample
-          </button>
-          <button
-            id="btn-copy-pmd"
-            type="button"
-            title="Copy this document's raw .pmd text to your clipboard"
-            class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-          >
-            Copy .pmd
-          </button>
-          <button
-            id="btn-download-pmd"
-            type="button"
-            title="Save this document as a .pmd file to your computer"
-            class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-          >
-            Download .pmd
-          </button>
         </div>
       </div>
     </header>
@@ -230,7 +206,7 @@
           <span id="explorer-count" class="text-[11px] font-mono text-slate-400">0</span>
         </div>
 
-        <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-950/30">
+        <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-950/30 space-y-2">
           <input id="open-file-input" type="file" accept=".pmd,.md,.txt,text/plain" class="hidden" />
           <button
             id="btn-open-file"
@@ -240,6 +216,32 @@
           >
             Open a File From Your Computer&hellip;
           </button>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button
+              id="btn-reset-sample"
+              type="button"
+              title="Discard your edits and restore this sample to its original text"
+              class="px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            >
+              Reset
+            </button>
+            <button
+              id="btn-copy-pmd"
+              type="button"
+              title="Copy this document's raw .pmd text to your clipboard"
+              class="px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            >
+              Copy
+            </button>
+            <button
+              id="btn-download-pmd"
+              type="button"
+              title="Save this document as a .pmd file to your computer"
+              class="px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            >
+              Download
+            </button>
+          </div>
         </div>
 
         <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 space-y-2.5 bg-slate-50/40 dark:bg-slate-950/30">
@@ -2093,6 +2095,44 @@ Vault notes and structured blocks stay readable as plain text on disk.
       }
 
       /**
+       * Real, bounded structural check: every `::: name {attrs}` container
+       * directive must have a matching bare `:::` close (same marker
+       * length), same rule core's own renderer uses for depth-tracking.
+       * This is the ONE thing actually checkable as "invalid" independent
+       * of directive name -- PMD's directive names are open-ended by
+       * design (SPEC.md doesn't enumerate a fixed vocabulary), so this
+       * deliberately does NOT try to flag "unknown" directive names like
+       * a typo'd "sectio" -- that's not a real spec violation, just content
+       * the renderer can't give special meaning to (and has no way to
+       * distinguish from a legitimate custom directive name).
+       */
+      function checkDirectiveBalance(bodyText) {
+        const warnings = [];
+        const stack = [];
+        const lines = bodyText.split("\n");
+        lines.forEach((line, idx) => {
+          const openMatch = /^(:{3,})\s+[a-z][a-z0-9-]*(?:\s+\{[^}]*\})?\s*$/.exec(line.trim());
+          if (openMatch) {
+            stack.push({ markerLen: openMatch[1].length, line: idx + 1 });
+            return;
+          }
+          const closeMatch = /^(:{3,})\s*$/.exec(line.trim());
+          if (closeMatch) {
+            const top = stack[stack.length - 1];
+            if (top && top.markerLen === closeMatch[1].length) {
+              stack.pop();
+            } else {
+              warnings.push(`Line ${idx + 1}: closing "${line.trim()}" has no matching open directive.`);
+            }
+          }
+        });
+        for (const unclosed of stack) {
+          warnings.push(`Line ${unclosed.line}: directive block never closed with a matching ":::".`);
+        }
+        return warnings;
+      }
+
+      /**
        * IMPORTANT: these sample documents use a frontmatter + plain-Markdown-
        * with-inline-`:::`-directives format -- NOT PMD's real %PMD-0.1 /
        * %PMD:meta / %PMD:body container envelope. @pmd-tools/core's
@@ -2235,14 +2275,16 @@ Vault notes and structured blocks stay readable as plain text on disk.
         const adapter = getCoreBinding();
         const normalized = String(rawText || "").replace(/\r\n/g, "\n");
         const { frontmatter, bodyText } = extractFrontmatter(normalized);
+        const balanceWarnings = checkDirectiveBalance(bodyText);
+        const warnings = adapter.connected
+          ? balanceWarnings
+          : [...balanceWarnings, "Bind window.PmdCore (@pmd-tools/core) for real ::: / :: directive rendering."];
         return {
           coreConnected: adapter.connected,
           frontmatter,
           rootBlocks: bodyText.trim() ? [{ type: "markdown", content: bodyText }] : [],
           allBlocks: [],
-          warnings: adapter.connected
-            ? []
-            : ["Bind window.PmdCore (@pmd-tools/core) for real ::: / :: directive rendering."],
+          warnings,
           normalizedSource: normalized
         };
       }
