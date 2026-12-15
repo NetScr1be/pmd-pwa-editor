@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portable Markdown (PMD) PWA Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar and subtle editor polish */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+    .pmd-page-sheet {
+      background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-300">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Top Application Bar -->
+    <header class="sticky top-0 z-30 border-b border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+      <div class="max-w-full mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-mono font-semibold text-sm shadow-sm shrink-0">
+            .pmd
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">
+                Portable Markdown PWA Editor
+              </h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+                Protocol Samples + Outreach
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Live source editor, rendered preview, and lossless round-trip inspector
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick Action Controls -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            id="btn-roundtrip"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-medium bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-sm transition cursor-pointer"
+          >
+            Run Round-Trip
+          </button>
+          <button
+            id="btn-reset-sample"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+          >
+            Reset Sample
+          </button>
+          <button
+            id="btn-copy-pmd"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+          >
+            Copy .pmd
+          </button>
+          <button
+            id="btn-download-pmd"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+          >
+            Download .pmd
+          </button>
+        </div>
+      </div>
+
+      <!-- Sample / Outreach Switcher Bar -->
+      <div class="border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/60 px-3 sm:px-5 py-2">
+        <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
+          <!-- Category Filter Pills -->
+          <div id="category-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 shrink-0" role="tablist" aria-label="Sample categories"></div>
+
+          <!-- Sample Selector Dropdown + Quick Chips -->
+          <div class="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+            <label for="sample-select" class="sr-only">Choose a PMD sample or outreach example</label>
+            <select
+              id="sample-select"
+              class="w-full sm:w-80 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            ></select>
+            <div id="sample-chips" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Status / Toast Banner -->
+    <div id="status-banner" class="hidden px-3 sm:px-5 pt-2.5">
+      <div id="status-banner-inner" class="rounded-xl px-3.5 py-2 text-xs font-medium flex items-center justify-between gap-3 border">
+        <span id="status-banner-text"></span>
+        <button id="status-banner-close" type="button" class="text-xs underline opacity-80 hover:opacity-100 cursor-pointer">
+          Dismiss
+        </button>
+      </div>
+    </div>
+
+    <!-- Active Sample Context Strip -->
+    <section class="px-3 sm:px-5 pt-3">
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="sample-category-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70"></span>
+              <h2 id="sample-title" class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white"></h2>
+              <span id="sample-dirty-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70">
+                Modified in editor
+              </span>
+            </div>
+            <p id="sample-summary" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300"></p>
+          </div>
+          <div class="md:max-w-md w-full rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-2.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-0.5">
+              Outreach &amp; Protocol Note
+            </div>
+            <p id="sample-outreach-note" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mobile View Mode Switcher (visible below xl) -->
+    <div class="xl:hidden px-3 sm:px-5 pt-3">
+      <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 p-1">
+        <button data-mobile-pane="editor" type="button" class="mobile-pane-btn py-2 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
+          Source Editor
+        </button>
+        <button data-mobile-pane="preview" type="button" class="mobile-pane-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+          Preview
+        </button>
+        <button data-mobile-pane="roundtrip" type="button" class="mobile-pane-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+          Round-Trip
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 3-Pane Workspace -->
+    <main class="flex-1 px-3 sm:px-5 py-3 grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-stretch">
+      <!-- Pane 1: Live PMD Source Editor -->
+      <section id="pane-editor" class="xl:col-span-4 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+        <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              PMD Source (.pmd)
+            </h3>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+            <span id="editor-lines">0 lines</span>
+            <span id="editor-bytes">0 B</span>
+          </div>
+        </div>
+
+        <div class="relative flex-1 flex flex-col">
+          <textarea
+            id="pmd-editor"
+            spellcheck="false"
+            aria-label="Portable Markdown source editor"
+            class="flex-1 w-full p-4 font-mono text-xs sm:text-[13px] leading-6 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 resize-none focus:outline-none"
+          ></textarea>
+        </div>
+
+        <div id="parser-diagnostics" class="px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 text-[11px] flex items-center justify-between gap-2">
+          <span id="diagnostic-summary" class="font-medium text-emerald-700 dark:text-emerald-400">0 syntax warnings</span>
+          <span id="diagnostic-blocks" class="font-mono text-slate-500 dark:text-slate-400">0 blocks parsed</span>
+        </div>
+      </section>
+
+      <!-- Pane 2: Rendered Preview -->
+      <section id="pane-preview" class="hidden xl:flex xl:col-span-5 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+        <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Rendered Preview
+            </h3>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="btn-recalc-formulas"
+              type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            >
+              Recalc Formulas
+            </button>
+            <button
+              id="btn-clear-form"
+              type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            >
+              Reset Interactive State
+            </button>
+          </div>
+        </div>
+
+        <div id="pmd-preview" class="flex-1 p-4 sm:p-6 overflow-y-auto bg-slate-100/70 dark:bg-slate-950/60 space-y-4"></div>
+      </section>
+
+      <!-- Pane 3: Round-Trip Inspector -->
+      <section id="pane-roundtrip" class="hidden xl:flex xl:col-span-3 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+        <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Round-Trip Inspector
+            </h3>
+          </div>
+          <span id="roundtrip-status" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            Lossless
+          </span>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-950/40">
+          <!-- Round-Trip Summary Card -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-500 dark:text-slate-400">Canonical Fidelity</span>
+              <span id="rt-fidelity-score" class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">100.0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div id="rt-fidelity-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+              <div class="rounded-lg bg-slate-50 dark:bg-slate-950 p-2 border border-slate-200/70 dark:border-slate-800">
+                <div class="text-slate-400">Sections</div>
+                <div id="rt-sections-count" class="font-mono font-semibold text-sm text-slate-800 dark:text-slate-100">0</div>
+              </div>
+              <div class="rounded-lg bg-slate-50 dark:bg-slate-950 p-2 border border-slate-200/70 dark:border-slate-800">
+                <div class="text-slate-400">Containers</div>
+                <div id="rt-containers-count" class="font-mono font-semibold text-sm text-slate-800 dark:text-slate-100">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Inspector Sub-tabs -->
+          <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/70 p-1 text-[11px] font-semibold">
+            <button data-rt-tab="diff" type="button" class="rt-tab-btn py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
+              Diff &amp; Checks
+            </button>
+            <button data-rt-tab="canonical" type="button" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
+              Canonical
+            </button>
+            <button data-rt-tab="ast" type="button" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
+              Blocks / AST
+            </button>
+          </div>
+
+          <!-- Sub-tab: Diff & Checks -->
+          <div id="rt-panel-diff" class="space-y-2.5">
+            <div id="rt-checks-list" class="space-y-1.5"></div>
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
+              <div class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                Line-by-Line Round-Trip Diff
+              </div>
+              <pre id="rt-diff-output" class="font-mono text-[11px] leading-5 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-300 max-h-60 overflow-y-auto"></pre>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Canonical Output -->
+          <div id="rt-panel-canonical" class="hidden">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Re-serialized Canonical .pmd
+                </span>
+                <button id="btn-apply-canonical" type="button" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+                  Load into Editor
+                </button>
+              </div>
+              <pre id="rt-canonical-output" class="font-mono text-[11px] leading-5 whitespace-pre-wrap break-words text-slate-700 dark:text-slate-300 max-h-80 overflow-y-auto"></pre>
+            </div>
+          </div>
+
+          <!-- Sub-tab: Parsed Blocks / AST -->
+          <div id="rt-panel-ast" class="hidden">
+            <div id="rt-ast-list" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * Portable Markdown (PMD) PWA Editor
+     * Self-contained sample library, lightweight PMD block parser/serializer,
+     * interactive preview renderer (fixed page/section layout, formula tables,
+     * form fields, reviewer comments, and Obsidian vault container round-trip),
+     * and round-trip diff/fidelity inspector.
+     */
+    (function () {
+      "use strict";
+
+      // -----------------------------------------------------------------------
+      // 1. SAMPLE & OUTREACH LIBRARY
+      // Covers:
+      //  - Plain-Text Notes vs. Structured/Shareable Documents
+      //  - Fixed Layout & Section Semantics
+      //  - Tables, Formulas, Comments & Forms
+      //  - Obsidian Vault Round-Trip Workflows
+      // -----------------------------------------------------------------------
+      const CATEGORIES = [
+        { id: "all", label: "All Samples" },
+        { id: "outreach", label: "Plain-Text vs. Shareable" },
+        { id: "layout", label: "Fixed Layout & Sections" },
+        { id: "interactive", label: "Tables, Formulas, Comments & Forms" },
+        { id: "obsidian", label: "Obsidian Vault Round-Trip" }
+      ];
+
+      const SAMPLES = [
+        {
+          id: "plain-vs-structured",
+          category: "outreach",
+          chipLabel: "Plain Note vs. Shareable",
+          title: "Plain-Text Note vs. Shareable Structured Document",
+          summary: "Shows how an ordinary plain-text engineering memo upgrades into a self-contained, shareable .pmd container with explicit metadata, audience scope, and callout structure without losing readable plain text.",
+          outreachNote: "Outreach angle: Plain Markdown is effortless to edit in any text editor, but loses structural guarantees and handoff clarity once shared outside your own notes.",
+          source: `---
+pmd: "0.1"
+doc_id: memo-plain-vs-shareable-01
+title: "Q1 Release Readiness Memo"
+status: "shareable-brief"
+author: "Engineering Notes"
+portable_profile: "plain-text-first"
+---
+
+::: section {id="sec-context" role="executive-summary" page="1"}
+# Q1 Release Readiness Memo
+
+Plain Markdown shines when jotting down rough notes or diffing changes in Git. The friction starts when a note becomes a handoff artifact for teammates, reviewers, or stakeholders who need clear structure and unambiguous status.
+
+> Note: Everything in this \`.pmd\` file remains readable plain text, while explicit section and metadata blocks keep document intent intact when shared.
+
+## Decision Checklist
+- [x] Core parser passes deterministic round-trip tests
+- [x] Export bundle includes embedded reference metadata
+- [ ] Final sign-off from release reviewers
+:::
+`
+        },
+        {
+          id: "outreach-spec-handoff",
+          category: "outreach",
+          chipLabel: "Spec & Handoff Brief",
+          title: "Architecture Spec Handoff Without Export Drift",
+          summary: "Demonstrates a multi-part technical handoff where plain-text readability is preserved alongside explicit ownership, change summary, and verification rules.",
+          outreachNote: "Outreach angle: Instead of exporting a one-way snapshot that goes stale immediately, a structured plain-text container keeps source and handoff aligned.",
+          source: `---
+pmd: "0.1"
+doc_id: handoff-spec-02
+title: "Container Serialization Handoff"
+owner: "Platform Tooling"
+target_release: "0.1.3"
+---
+
+::: section {id="sec-overview" role="specification" page="1"}
+# Container Serialization Handoff
+
+Teams often bounce between raw \`.md\` drafts and locked export formats. Portable Markdown keeps the document editable as text while marking structural boundaries explicitly.
+
+### Key Guarantees
+1. **Readable source:** No opaque binary wrapper required to inspect content.
+2. **Explicit sections:** Boundaries map cleanly across editors and previews.
+3. **Round-trip safety:** Re-serializing preserves section roles and metadata.
+:::
+`
+        },
+        {
+          id: "fixed-layout-sections",
+          category: "layout",
+          chipLabel: "Fixed Page & Sections",
+          title: "Fixed Page Layout & Semantic Sections",
+          summary: "Illustrates multi-page section semantics (page=\"1\", page=\"2\", role=\"cover\" / role=\"appendix\") and fixed-aspect page sheet framing for predictable layout inspection.",
+          outreachNote: "Outreach angle: Markdown leaves pagination and section roles to each viewer; .pmd encodes page and section semantics directly in the document.",
+          source: `---
+pmd: "0.1"
+doc_id: layout-fixed-pages-03
+title: "Field Operations Playbook"
+page_size: "Letter"
+margins: "0.75in"
+layout_mode: "fixed-section"
+---
+
+::: section {id="page-1" role="cover-header" page="1" break="page"}
+# Page 1 — Operational Summary
+
+This section is tagged with \`page="1"\` and \`role="cover-header"\` so layout-aware renderers treat it as a distinct page frame rather than an endless scroll.
+
+- **Layout Profile:** Fixed section boundaries with explicit page markers
+- **Typography Intent:** Crisp hierarchy with predictable spacing
+:::
+
+::: section {id="page-2" role="appendix" page="2" break="page"}
+# Page 2 — Appendix & Escalation Matrix
+
+When a document moves to print or structured review, \`page="2"\` separates supplementary tables and escalation steps cleanly onto the next sheet.
+
+| Tier | Trigger | Response Window |
+| --- | --- | --- |
+| P1 | Container parse failure | Immediate |
+| P2 | Section layout mismatch | Same day |
+:::
+`
+        },
+        {
+          id: "layout-columns-callout",
+          category: "layout",
+          chipLabel: "Section Roles & Framing",
+          title: "Semantic Section Roles & Print Framing",
+          summary: "Shows distinct semantic sections—abstract, architecture notes, and sign-off footer—designed to stay coherent across desktop and mobile previews.",
+          outreachNote: "Outreach angle: Semantic roles let tools style and navigate documents by purpose (abstract, procedure, sign-off) rather than guessing from heading depth alone.",
+          source: `---
+pmd: "0.1"
+doc_id: layout-semantic-roles-04
+title: "Document Layout Semantics"
+layout_mode: "semantic-flow"
+---
+
+::: section {id="sec-abstract" role="abstract" page="1"}
+## Abstract
+
+Standard Markdown treats every \`##\` heading identically. Semantic PMD sections distinguish an abstract from procedural steps or sign-off blocks.
+:::
+
+::: section {id="sec-procedure" role="procedure" page="1"}
+## Procedure
+
+1. Open the sample in the PMD PWA Editor.
+2. Inspect how each \`::: section\` maps to a structured block.
+3. Modify text or attributes and run **Run Round-Trip**.
+:::
+`
+        },
+        {
+          id: "tables-formulas-demo",
+          category: "interactive",
+          chipLabel: "Tables & Formulas",
+          title: "Structured Tables with Formula Evaluation",
+          summary: "Includes a live formula-aware table supporting SUM() and AVG() expressions so you can edit numeric cells and recalculate totals interactively.",
+          outreachNote: "Outreach angle: Plain Markdown tables are static text; PMD samples can pair tabular data with formula expressions that stay visible in source and inspectable in preview.",
+          source: `---
+pmd: "0.1"
+doc_id: interactive-formulas-05
+title: "Sprint Capacity & Budget Table"
+formulas: "enabled"
+---
+
+::: section {id="sec-budget" role="financial-table" page="1"}
+# Sprint Capacity & Effort Estimate
+
+Edit the hours or rate values below and click **Recalc Formulas** in the preview pane to verify calculated totals.
+
+::: formula-table {id="tbl-sprint-costs"}
+| Workstream | Hours | Rate ($/hr) | Subtotal ($) |
+| --- | --- | --- | --- |
+| Parser & Round-Trip | 14 | 120 | =14 * 120 |
+| PWA Preview & UI | 10 | 120 | =10 * 120 |
+| Obsidian Plugin Sync | 8 | 120 | =8 * 120 |
+| Total / Avg Rate | =SUM(B2:B4) | =AVG(C2:C4) | =SUM(D2:D4) |
+:::
+:::
+`
+        },
+        {
+          id: "comments-and-forms-demo",
+          category: "interactive",
+          chipLabel: "Comments & Forms",
+          title: "Inline Reviewer Comments & Interactive Form Fields",
+          summary: "Demonstrates structured reviewer comment threads alongside interactive form controls (text, select, checkbox) inside a PMD document.",
+          outreachNote: "Outreach angle: Reviews and sign-offs usually scatter across chat threads and side notes; PMD can represent comments and form fields right alongside document content.",
+          source: `---
+pmd: "0.1"
+doc_id: interactive-comments-forms-06
+title: "Release Sign-Off & Review Comments"
+review_mode: "active"
+---
+
+::: section {id="sec-review" role="review-workflow" page="1"}
+# Release Sign-Off & Comments
+
+::: comment {id="cmt-1" author="Reviewer A" status="open" anchor="Release Checklist"}
+Checked the round-trip diff on all built-in samples—whitespace normalization around section fences is clean.
+:::
+
+::: comment {id="cmt-2" author="Reviewer B" status="resolved" anchor="Manifest Parity"}
+Confirmed root and plugin manifests stay aligned when version bumping.
+:::
+
+::: form {id="frm-release-signoff" title="Reviewer Sign-Off"}
+- field [text] (label="Reviewer Name", required="true"): Patrick
+- field [select] (label="Readiness Verdict", options="Ready for Release|Needs Minor Polish|Hold"): Ready for Release
+- field [checkbox] (label="Verified round-trip output has zero unexpected drift"): checked
+:::
+:::
+`
+        },
+        {
+          id: "obsidian-vault-roundtrip",
+          category: "obsidian",
+          chipLabel: "Obsidian Vault Round-Trip",
+          title: "Obsidian Vault Note to .pmd Round-Trip Workflow",
+          summary: "Models an Obsidian vault note with frontmatter, wikilinks, and task items round-tripping into a PMD container and back without losing vault context.",
+          outreachNote: "Outreach angle: Obsidian users already keep rich Markdown vaults—the plugin and PWA let you author, preview, and round-trip .pmd containers without abandoning vault habits.",
+          source: `---
+pmd: "0.1"
+doc_id: obsidian-vault-note-07
+title: "Vault Project Note — Portable Markdown"
+obsidian_vault: "PMD-Workspace"
+note_path: "Projects/Portable Markdown/Launch Notes.md"
+tags: ["pmd", "obsidian", "round-trip"]
+---
+
+::: section {id="sec-vault-note" role="vault-document" page="1"}
+# Vault Project Note: Portable Markdown
+
+Working inside an Obsidian vault means linking ideas like [[PMD Spec Notes]] and [[Obsidian Plugin Checklist]] while keeping plain-text files under version control.
+
+## Vault Tasks
+- [x] Verify relative imports work without node_modules symlink
+- [x] Align root and package manifest versions (0.1.3)
+- [ ] Test round-trip edit on mobile and desktop vaults
+
+::: container {id="obsidian-meta" type="vault-link-index"}
+- Source Vault: PMD-Workspace
+- Linked Notes: [[PMD Spec Notes]], [[Obsidian Plugin Checklist]]
+- Round-Trip Target: portable-markdown (.pmd)
+:::
+:::
+`
+        },
+        {
+          id: "obsidian-multi-section-sync",
+          category: "obsidian",
+          chipLabel: "Obsidian Multi-Section",
+          title: "Multi-Section Vault Container & Round-Trip Check",
+          summary: "Tests round-tripping a structured vault container that combines meeting notes, action items, and embedded container blocks.",
+          outreachNote: "Outreach angle: When a vault note grows into a structured brief, PMD preserves section boundaries during round-trips instead of flattening everything into one blob.",
+          source: `---
+pmd: "0.1"
+doc_id: obsidian-multi-section-08
+title: "Weekly Vault Sync & Action Log"
+obsidian_vault: "Personal-Knowledge"
+sync_mode: "bidirectional-check"
+---
+
+::: section {id="sec-notes" role="meeting-notes" page="1"}
+# Weekly Vault Sync
+
+Captured directly from vault notes before sharing an external summary:
+
+- Discussed plain-text readability vs. structured layout guarantees.
+- Verified all outreach examples are loadable and testable in the PWA UI.
+:::
+
+::: section {id="sec-actions" role="action-items" page="1"}
+## Follow-Up Actions
+
+- [x] Expose all protocol and outreach examples via UI switcher
+- [ ] Confirm round-trip diff stays lossless on custom edits
+:::
+`
+        }
+      ];
+
+      // -----------------------------------------------------------------------
+      // 2. APPLICATION STATE
+      // -----------------------------------------------------------------------
+      const state = {
+        activeCategory: "all",
+        activeSampleId: SAMPLES[0].id,
+        sourceBySampleId: Object.fromEntries(SAMPLES.map((s) => [s.id, s.source])),
+        mobilePane: "editor",
+        rtTab: "diff",
+        formValues: {},
+        formulaOverrides: {}
+      };
+
+      // -----------------------------------------------------------------------
+      // 3. DOM REFERENCES
+      // -----------------------------------------------------------------------
+      const els = {
+        categoryTabs: document.getElementById("category-tabs"),
+        sampleSelect: document.getElementById("sample-select"),
+        sampleChips: document.getElementById("sample-chips"),
+        sampleCategoryBadge: document.getElementById("sample-category-badge"),
+        sampleTitle: document.getElementById("sample-title"),
+        sampleSummary: document.getElementById("sample-summary"),
+        sampleOutreachNote: document.getElementById("sample-outreach-note"),
+        sampleDirtyBadge: document.getElementById("sample-dirty-badge"),
+        editor: document.getElementById("pmd-editor"),
+        editorLines: document.getElementById("editor-lines"),
+        editorBytes: document.getElementById("editor-bytes"),
+        diagnosticSummary: document.getElementById("diagnostic-summary"),
+        diagnosticBlocks: document.getElementById("diagnostic-blocks"),
+        preview: document.getElementById("pmd-preview"),
+        rtStatus: document.getElementById("roundtrip-status"),
+        rtFidelityScore: document.getElementById("rt-fidelity-score"),
+        rtFidelityBar: document.getElementById("rt-fidelity-bar"),
+        rtSectionsCount: document.getElementById("rt-sections-count"),
+        rtContainersCount: document.getElementById("rt-containers-count"),
+        rtChecksList: document.getElementById("rt-checks-list"),
+        rtDiffOutput: document.getElementById("rt-diff-output"),
+        rtCanonicalOutput: document.getElementById("rt-canonical-output"),
+        rtAstList: document.getElementById("rt-ast-list"),
+        paneEditor: document.getElementById("pane-editor"),
+        panePreview: document.getElementById("pane-preview"),
+        paneRoundtrip: document.getElementById("pane-roundtrip"),
+        statusBanner: document.getElementById("status-banner"),
+        statusBannerInner: document.getElementById("status-banner-inner"),
+        statusBannerText: document.getElementById("status-banner-text"),
+        statusBannerClose: document.getElementById("status-banner-close"),
+        btnRoundtrip: document.getElementById("btn-roundtrip"),
+        btnResetSample: document.getElementById("btn-reset-sample"),
+        btnCopyPmd: document.getElementById("btn-copy-pmd"),
+        btnDownloadPmd: document.getElementById("btn-download-pmd"),
+        btnRecalcFormulas: document.getElementById("btn-recalc-formulas"),
+        btnClearForm: document.getElementById("btn-clear-form"),
+        btnApplyCanonical: document.getElementById("btn-apply-canonical")
+      };
+
+      // -----------------------------------------------------------------------
+      // 4. UTILITIES & PARSER / SERIALIZER / ROUND-TRIP ENGINE
+      // -----------------------------------------------------------------------
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function showBanner(message, tone) {
+        const isError = tone === "error";
+        const isWarn = tone === "warn";
+        els.statusBannerInner.className =
+          "rounded-xl px-3.5 py-2 text-xs font-medium flex items-center justify-between gap-3 border " +
+          (isError
+            ? "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/80 dark:text-rose-200 dark:border-rose-800"
+            : isWarn
+            ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/80 dark:text-amber-200 dark:border-amber-800"
+            : "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/80 dark:text-indigo-200 dark:border-indigo-800");
+        els.statusBannerText.textContent = message;
+        els.statusBanner.classList.remove("hidden");
+      }
+
+      function hideBanner() {
+        els.statusBanner.classList.add("hidden");
+      }
+
+      function getCurrentSample() {
+        return SAMPLES.find((s) => s.id === state.activeSampleId) || SAMPLES[0];
+      }
+
+      function getCategoryLabel(catId) {
+        const found = CATEGORIES.find((c) => c.id === catId);
+        return found ? found.label : "Sample";
+      }
+
+      function parseAttributes(attrStr) {
+        const attrs = {};
+        if (!attrStr) return attrs;
+        const regex = /([a-zA-Z0-9_-]+)\s*=\s*"([^"]*)"/g;
+        let match;
+        while ((match = regex.exec(attrStr)) !== null) {
+          attrs[match[1]] = match[2];
+        }
+        return attrs;
+      }
+
+      function serializeAttributes(attrs) {
+        const keys = Object.keys(attrs || {});
+        if (!keys.length) return "";
+        return " " + keys.map((k) => `${k}="${attrs[k]}"`).join(" ");
+      }
+
+      /**
+       * Parses PMD frontmatter and nested/sequential `::: <kind> {attrs}` ... `:::` blocks.
+       */
+      function parsePmdDocument(rawText) {
+        const warnings = [];
+        const normalized = String(rawText || "").replace(/\r\n/g, "\n");
+        const lines = normalized.split("\n");
+
+        const frontmatter = {};
+        let bodyStartIndex = 0;
+
+        if (lines[0] && lines[0].trim() === "---") {
+          let endIdx = -1;
+          for (let i = 1; i < lines.length; i++) {
+            if (lines[i].trim() === "---") {
+              endIdx = i;
+              break;
+            }
+          }
+          if (endIdx !== -1) {
+            for (let i = 1; i < endIdx; i++) {
+              const line = lines[i].trim();
+              if (!line || line.startsWith("#")) continue;
+              const colonIdx = line.indexOf(":");
+              if (colonIdx > 0) {
+                const key = line.slice(0, colonIdx).trim();
+                let val = line.slice(colonIdx + 1).trim();
+                if (
+                  (val.startsWith('"') && val.endsWith('"')) ||
+                  (val.startsWith("'") && val.endsWith("'"))
+                ) {
+                  val = val.slice(1, -1);
+                }
+                frontmatter[key] = val;
+              }
+            }
+            bodyStartIndex = endIdx + 1;
+          } else {
+            warnings.push("Frontmatter opened with '---' but no closing '---' found.");
+          }
+        }
+
+        const openStack = [];
+        const rootBlocks = [];
+        const allBlocks = [];
+
+        function appendContent(targetList, text) {
+          if (!text.length) return;
+          const prev = targetList[targetList.length - 1];
+          if (prev && prev.type === "markdown") {
+            prev.content += "\n" + text;
+          } else {
+            targetList.push({
+              type: "markdown",
+              content: text
+            });
+          }
+        }
+
+        for (let i = bodyStartIndex; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          const openMatch = trimmed.match(/^:::\s*([a-zA-Z0-9_-]+)\s*(?:\{([^}]*)\})?\s*$/);
+          if (openMatch) {
+            const kind = openMatch[1];
+            const attrs = parseAttributes(openMatch[2] || "");
+            const node = {
+              id: attrs.id || `${kind}-${allBlocks.length + 1}`,
+              type: "block",
+              kind,
+              attrs,
+              children: [],
+              startLine: i + 1,
+              endLine: null
+            };
+            allBlocks.push(node);
+            if (openStack.length > 0) {
+              openStack[openStack.length - 1].children.push(node);
+            } else {
+              rootBlocks.push(node);
+            }
+            openStack.push(node);
+            continue;
+          }
+
+          if (trimmed === ":::") {
+            if (openStack.length > 0) {
+              const closed = openStack.pop();
+              closed.endLine = i + 1;
+            } else {
+              warnings.push(`Line ${i + 1}: Unexpected closing ':::' without an opening block.`);
+            }
+            continue;
+          }
+
+          if (openStack.length > 0) {
+            appendContent(openStack[openStack.length - 1].children, line);
+          } else {
+            appendContent(rootBlocks, line);
+          }
+        }
+
+        while (openStack.length > 0) {
+          const unclosed = openStack.pop();
+          unclosed.endLine = lines.length;
+          warnings.push(`Line ${unclosed.startLine}: Unclosed ':::${unclosed.kind}' block.`);
+        }
+
+        return {
+          frontmatter,
+          rootBlocks,
+          allBlocks,
+          warnings,
+          normalizedSource: normalized
+        };
+      }
+
+      /**
+       * Re-serializes a parsed PMD document back into canonical plain-text .pmd format.
+       */
+      function serializePmdDocument(parsed) {
+        const parts = [];
+        const fmEntries = Object.entries(parsed.frontmatter || {});
+        if (fmEntries.length > 0) {
+          parts.push("---");
+          for (const [k, v] of fmEntries) {
+            const safeVal = String(v).replace(/"/g, '\\"');
+            parts.push(`${k}: "${safeVal}"`);
+          }
+          parts.push("---");
+        }
+
+        function emitNodes(nodes, outLines) {
+          for (const node of nodes || []) {
+            if (node.type === "markdown") {
+              const mdLines = String(node.content || "").split("\n");
+              // Trim purely leading/trailing blank lines only when inside block or separating blocks
+              while (mdLines.length > 0 && mdLines[0].trim() === "") mdLines.shift();
+              while (mdLines.length > 0 && mdLines[mdLines.length - 1].trim() === "") mdLines.pop();
+              if (mdLines.length > 0) {
+                outLines.push(...mdLines);
+                outLines.push("");
+              }
+            } else if (node.type === "block") {
+              const attrStr = serializeAttributes(node.attrs);
+              outLines.push(`::: ${node.kind}${attrStr}`);
+              const inner = [];
+              emitNodes(node.children, inner);
+              while (inner.length > 0 && inner[inner.length - 1] === "") inner.pop();
+              outLines.push(...inner);
+              outLines.push(":::");
+              outLines.push("");
+            }
+          }
+        }
+
+        const bodyLines = [];
+        emitNodes(parsed.rootBlocks, bodyLines);
+        while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1] === "") {
+          bodyLines.pop();
+        }
+
+        if (parts.length > 0 && bodyLines.length > 0) {
+          return parts.join("\n") + "\n\n" + bodyLines.join("\n") + "\n";
+        }
+        if (parts.length > 0) {
+          return parts.join("\n") + "\n";
+        }
+        return bodyLines.join("\n") + (bodyLines.length ? "\n" : "");
+      }
+
+      /**
+       * Computes line-by-line diff and fidelity metrics between original/edited source and round-tripped canonical text.
+       */
+      function computeRoundTripReport(sourceText) {
+        const parsed = parsePmdDocument(sourceText);
+        const canonical = serializePmdDocument(parsed);
+
+        const srcLines = parsed.normalizedSource.replace(/\n$/, "").split("\n");
+        const canLines = canonical.replace(/\n$/, "").split("\n");
+        const maxLen = Math.max(srcLines.length, canLines.length);
+
+        const diffLines = [];
+        let matchingLines = 0;
+        let changedLines = 0;
+
+        for (let i = 0; i < maxLen; i++) {
+          const a = i < srcLines.length ? srcLines[i] : null;
+          const b = i < canLines.length ? canLines[i] : null;
+          if (a === b) {
+            matchingLines++;
+            if (diffLines.length < 120) {
+              diffLines.push(`  ${a ?? ""}`);
+            }
+          } else {
+            changedLines++;
+            if (a !== null && diffLines.length < 120) {
+              diffLines.push(`- ${a}`);
+            }
+            if (b !== null && diffLines.length < 120) {
+              diffLines.push(`+ ${b}`);
+            }
+          }
+        }
+
+        if (maxLen >= 120) {
+          diffLines.push(`... (${maxLen - 120} additional lines)`);
+        }
+
+        const fidelityPct = maxLen === 0 ? 100 : Math.max(0, Math.round((matchingLines / maxLen) * 1000) / 10);
+        const sectionsCount = parsed.allBlocks.filter((b) => b.kind === "section").length;
+        const containersCount = parsed.allBlocks.filter((b) => b.kind !== "section").length;
+
+        const checks = [
+          {
+            label: "Frontmatter metadata header",
+            ok: Object.keys(parsed.frontmatter).length > 0,
+            detail: `${Object.keys(parsed.frontmatter).length} keys detected`
+          },
+          {
+            label: "Balanced ::: block delimiters",
+            ok: parsed.warnings.length === 0,
+            detail: parsed.warnings.length === 0 ? "0 unclosed/extra fences" : parsed.warnings[0]
+          },
+          {
+            label: "Structural sections & containers",
+            ok: parsed.allBlocks.length > 0,
+            detail: `${sectionsCount} sections, ${containersCount} specialized blocks`
+          },
+          {
+            label: "Round-trip text parity",
+            ok: changedLines === 0 && parsed.warnings.length === 0,
+            detail: changedLines === 0 ? "Exact line match" : `${changedLines} formatting/line adjustments`
+          }
+        ];
+
+        return {
+          parsed,
+          canonical,
+          diffText: diffLines.join("\n"),
+          fidelityPct,
+          changedLines,
+          sectionsCount,
+          containersCount,
+          checks,
+          isLossless: changedLines === 0 && parsed.warnings.length === 0
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. FORMULA EVALUATOR & MARKDOWN / BLOCK PREVIEW RENDERER
+      // -----------------------------------------------------------------------
+      function evaluateFormulaExpression(expr, rowsMatrix) {
+        const trimmed = String(expr || "").trim();
+        if (!trimmed.startsWith("=")) return { display: trimmed, numeric: Number(trimmed) };
+        const body = trimmed.slice(1).trim();
+
+        const colLetterToIdx = (col) => col.toUpperCase().charCodeAt(0) - 65;
+
+        const getRangeValues = (rangeStr) => {
+          const m = rangeStr.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i);
+          if (!m) return [];
+          const c1 = colLetterToIdx(m[1]);
+          const r1 = parseInt(m[2], 10) - 1;
+          const c2 = colLetterToIdx(m[3]);
+          const r2 = parseInt(m[4], 10) - 1;
+          const vals = [];
+          for (let r = r1; r <= r2; r++) {
+            for (let c = c1; c <= c2; c++) {
+              const cellRaw = rowsMatrix[r]?.[c] ?? "";
+              const num = parseFloat(String(cellRaw).replace(/[^0-9.-]+/g, ""));
+              if (!Number.isNaN(num)) vals.push(num);
+            }
+          }
+          return vals;
+        };
+
+        const sumMatch = body.match(/^SUM\(([^)]+)\)$/i);
+        if (sumMatch) {
+          const nums = getRangeValues(sumMatch[1].trim());
+          const total = nums.reduce((acc, n) => acc + n, 0);
+          return { display: Number.isInteger(total) ? String(total) : total.toFixed(2), numeric: total };
+        }
+
+        const avgMatch = body.match(/^AVG\(([^)]+)\)$/i);
+        if (avgMatch) {
+          const nums = getRangeValues(avgMatch[1].trim());
+          if (!nums.length) return { display: "0", numeric: 0 };
+          const avg = nums.reduce((acc, n) => acc + n, 0) / nums.length;
+          return { display: Number.isInteger(avg) ? String(avg) : avg.toFixed(2), numeric: avg };
+        }
+
+        // Safe basic arithmetic evaluation for simple expressions like "14 * 120"
+        if (/^[0-9+\-*/().\s]+$/.test(body)) {
+          try {
+            // Evaluate using Function in restricted arithmetic form
+            const result = Function(`"use strict"; return (${body});`)();
+            if (typeof result === "number" && Number.isFinite(result)) {
+              return {
+                display: Number.isInteger(result) ? String(result) : result.toFixed(2),
+                numeric: result
+              };
+            }
+          } catch (_) {
+            return { display: trimmed, numeric: NaN };
+          }
+        }
+
+        return { display: trimmed, numeric: NaN };
+      }
+
+      function renderInlineMarkdown(text) {
+        let html = escapeHtml(text);
+        // Inline code
+        html = html.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[11.5px] text-indigo-700 dark:text-indigo-300">$1</code>');
+        // Obsidian wikilinks [[Target]]
+        html = html.replace(/\[\[([^\]]+)\]\]/g, '<span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-purple-100/80 dark:bg-purple-950/70 text-purple-800 dark:text-purple-200 font-medium text-xs border border-purple-200/70 dark:border-purple-800/60">[[$1]]</span>');
+        // Bold
+        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-slate-900 dark:text-white">$1</strong>');
+        return html;
+      }
+
+      function renderMarkdownFragment(mdText) {
+        const lines = String(mdText || "").split("\n");
+        const chunks = [];
+        let i = 0;
+
+        while (i < lines.length) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (!trimmed) {
+            i++;
+            continue;
+          }
+
+          // Headings
+          if (trimmed.startsWith("### ")) {
+            chunks.push(`<h4 class="text-sm font-semibold text-slate-900 dark:text-white mt-3 mb-1">${renderInlineMarkdown(trimmed.slice(4))}</h4>`);
+            i++;
+            continue;
+          }
+          if (trimmed.startsWith("## ")) {
+            chunks.push(`<h3 class="text-base font-semibold text-slate-900 dark:text-white mt-3 mb-1.5">${renderInlineMarkdown(trimmed.slice(3))}</h3>`);
+            i++;
+            continue;
+          }
+          if (trimmed.startsWith("# ")) {
+            chunks.push(`<h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white mb-2">${renderInlineMarkdown(trimmed.slice(2))}</h2>`);
+            i++;
+            continue;
+          }
+
+          // Blockquote
+          if (trimmed.startsWith("> ")) {
+            const quoteLines = [];
+            while (i < lines.length && lines[i].trim().startsWith("> ")) {
+              quoteLines.push(lines[i].trim().slice(2));
+              i++;
+            }
+            chunks.push(
+              `<blockquote class="border-l-4 border-indigo-400 dark:border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/30 px-3.5 py-2 rounded-r-xl text-xs sm:text-sm text-slate-700 dark:text-slate-300 my-2">${quoteLines.map(renderInlineMarkdown).join("<br>")}</blockquote>`
+            );
+            continue;
+          }
+
+          // Pipe table
+          if (trimmed.startsWith("|") && i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) {
+            const tableRows = [];
+            while (i < lines.length && lines[i].trim().startsWith("|")) {
+              const cells = lines[i]
+                .trim()
+                .replace(/^\||\|$/g, "")
+                .split("|")
+                .map((c) => c.trim());
+              if (!cells.every((c) => /^[-:\s]+$/.test(c))) {
+                tableRows.push(cells);
+              }
+              i++;
+            }
+            if (tableRows.length > 0) {
+              const headers = tableRows[0];
+              const body = tableRows.slice(1);
+              chunks.push(`
+                <div class="overflow-x-auto my-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead class="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200">
+                      <tr>${headers.map((h) => `<th class="px-3 py-2 font-semibold border-b border-slate-200 dark:border-slate-700">${renderInlineMarkdown(h)}</th>`).join("")}</tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                      ${body.map((r) => `<tr>${r.map((cell) => `<td class="px-3 py-2 text-slate-700 dark:text-slate-300">${renderInlineMarkdown(cell)}</td>`).join("")}</tr>`).join("")}
+                    </tbody>
+                  </table>
+                </div>
+              `);
+            }
+            continue;
+          }
+
+          // Task / bullet list
+          if (/^[-*]\s+/.test(trimmed)) {
+            const listItems = [];
+            while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+              const itemText = lines[i].trim().replace(/^[-*]\s+/, "");
+              const taskMatch = itemText.match(/^\[(x|X| )\]\s+(.*)$/);
+              if (taskMatch) {
+                const checked = taskMatch[1].toLowerCase() === "x";
+                listItems.push(
+                  `<li class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    <span class="mt-0.5 inline-flex w-4 h-4 rounded items-center justify-center text-[10px] font-bold ${checked ? "bg-emerald-600 text-white" : "border border-slate-400 dark:border-slate-600 text-transparent"}">✓</span>
+                    <span class="${checked ? "line-through opacity-75" : ""}">${renderInlineMarkdown(taskMatch[2])}</span>
+                  </li>`
+                );
+              } else {
+                listItems.push(
+                  `<li class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0"></span>
+                    <span>${renderInlineMarkdown(itemText)}</span>
+                  </li>`
+                );
+              }
+              i++;
+            }
+            chunks.push(`<ul class="space-y-1.5 my-2">${listItems.join("")}</ul>`);
+            continue;
+          }
+
+          // Ordered list
+          if (/^\d+\.\s+/.test(trimmed)) {
+            const items = [];
+            let idx = 1;
+            while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+              const itemText = lines[i].trim().replace(/^\d+\.\s+/, "");
+              items.push(
+                `<li class="flex items-start gap-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                  <span class="font-mono text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">${idx++}.</span>
+                  <span>${renderInlineMarkdown(itemText)}</span>
+                </li>`
+              );
+              i++;
+            }
+            chunks.push(`<ol class="space-y-1.5 my-2">${items.join("")}</ol>`);
+            continue;
+          }
+
+          // Paragraph
+          const paraLines = [];
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !lines[i].trim().startsWith("#") &&
+            !lines[i].trim().startsWith("> ") &&
+            !lines[i].trim().startsWith("|") &&
+            !/^[-*]\s+/.test(lines[i].trim()) &&
+            !/^\d+\.\s+/.test(lines[i].trim())
+          ) {
+            paraLines.push(lines[i].trim());
+            i++;
+          }
+          if (paraLines.length > 0) {
+            chunks.push(
+              `<p class="text-xs sm:text-sm leading-relaxed text-slate-700 dark:text-slate-300 my-1.5">${renderInlineMarkdown(paraLines.join(" "))}</p>`
+            );
+          }
+        }
+
+        return chunks.join("");
+      }
+
+      function renderFormulaTableBlock(block) {
+        const mdContent = block.children
+          .filter((c) => c.type === "markdown")
+          .map((c) => c.content)
+          .join("\n");
+
+        const rawRows = mdContent
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l.startsWith("|"))
+          .map((l) =>
+            l
+              .replace(/^\||\|$/g, "")
+              .split("|")
+              .map((cell) => cell.trim())
+          )
+          .filter((cells) => !cells.every((c) => /^[-:\s]+$/.test(c)));
+
+        if (!rawRows.length) {
+          return `<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500">Empty formula table</div>`;
+        }
+
+        const headers = rawRows[0];
+        const bodyRows = rawRows.slice(1);
+        const tableId = block.id || "tbl-formula";
+
+        // Build matrix with user overrides applied
+        const matrix = bodyRows.map((row, rIdx) =>
+          row.map((cell, cIdx) => {
+            const key = `${tableId}:${rIdx}:${cIdx}`;
+            return Object.prototype.hasOwnProperty.call(state.formulaOverrides, key)
+              ? state.formulaOverrides[key]
+              : cell;
+          })
+        );
+
+        const renderedBody = matrix
+          .map((row, rIdx) => {
+            const cellsHtml = row
+              .map((val, cIdx) => {
+                const key = `${tableId}:${rIdx}:${cIdx}`;
+                const isFormula = String(val).trim().startsWith("=");
+                if (isFormula) {
+                  const evalRes = evaluateFormulaExpression(val, matrix);
+                  return `<td class="px-3 py-2 font-mono text-xs bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold" title="Formula: ${escapeHtml(val)}">
+                    <span>${escapeHtml(evalRes.display)}</span>
+                    <span class="block text-[10px] font-normal text-slate-400">${escapeHtml(val)}</span>
+                  </td>`;
+                }
+                const isNumeric = !Number.isNaN(parseFloat(val)) && String(val).trim() !== "";
+                if (isNumeric) {
+                  return `<td class="px-2 py-1.5">
+                    <input
+                      type="text"
+                      data-formula-key="${escapeHtml(key)}"
+                      value="${escapeHtml(val)}"
+                      aria-label="Editable cell ${escapeHtml(key)}"
+                      class="formula-cell-input w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </td>`;
+                }
+                return `<td class="px-3 py-2 text-xs text-slate-700 dark:text-slate-300">${renderInlineMarkdown(val)}</td>`;
+              })
+              .join("");
+            return `<tr>${cellsHtml}</tr>`;
+          })
+          .join("");
+
+        return `
+          <div class="my-3 rounded-xl border border-indigo-200/80 dark:border-indigo-900/70 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+            <div class="px-3 py-1.5 bg-indigo-50/70 dark:bg-indigo-950/50 border-b border-indigo-200/60 dark:border-indigo-900/60 flex items-center justify-between text-[11px]">
+              <span class="font-semibold text-indigo-800 dark:text-indigo-300">Formula Table (${escapeHtml(tableId)})</span>
+              <span class="text-slate-500 dark:text-slate-400">Edit numbers &amp; click Recalc Formulas</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead class="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200">
+                  <tr>${headers.map((h) => `<th class="px-3 py-2 font-semibold border-b border-slate-200 dark:border-slate-700">${renderInlineMarkdown(h)}</th>`).join("")}</tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">${renderedBody}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderCommentBlock(block) {
+        const author = block.attrs.author || "Reviewer";
+        const status = block.attrs.status || "open";
+        const anchor = block.attrs.anchor || "";
+        const bodyText = block.children
+          .filter((c) => c.type === "markdown")
+          .map((c) => c.content)
+          .join("\n");
+
+        const isResolved = status.toLowerCase() === "resolved";
+        return `
+          <div class="my-2.5 rounded-xl border ${isResolved ? "border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/40 dark:bg-emerald-950/20" : "border-amber-200 dark:border-amber-900/70 bg-amber-50/50 dark:bg-amber-950/25"} p-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+              <div class="flex items-center gap-2 text-xs">
+                <span class="font-semibold text-slate-900 dark:text-white">${escapeHtml(author)}</span>
+                ${anchor ? `<span class="px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-900 text-[11px] font-mono text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">@ ${escapeHtml(anchor)}</span>` : ""}
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${isResolved ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"}">${escapeHtml(status)}</span>
+            </div>
+            <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-300">${renderMarkdownFragment(bodyText)}</div>
+          </div>
+        `;
+      }
+
+      function renderFormBlock(block) {
+        const formTitle = block.attrs.title || block.id || "Form Block";
+        const rawLines = block.children
+          .filter((c) => c.type === "markdown")
+          .map((c) => c.content)
+          .join("\n")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l.startsWith("- field "));
+
+        const fieldsHtml = rawLines
+          .map((line, idx) => {
+            const typeMatch = line.match(/^- field \[([a-zA-Z0-9_-]+)\]\s*(?:\(([^)]*)\))?\s*:\s*(.*)$/);
+            const fType = typeMatch ? typeMatch[1] : "text";
+            const fAttrs = parseAttributes(typeMatch ? typeMatch[2] || "" : "");
+            const defaultVal = typeMatch ? typeMatch[3].trim() : "";
+            const label = fAttrs.label || `Field ${idx + 1}`;
+            const stateKey = `${block.id}:${label}:${idx}`;
+
+            if (fType === "checkbox") {
+              const checked = Object.prototype.hasOwnProperty.call(state.formValues, stateKey)
+                ? Boolean(state.formValues[stateKey])
+                : defaultVal.toLowerCase() === "checked" || defaultVal.toLowerCase() === "true";
+              return `
+                <label class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 cursor-pointer py-1">
+                  <input
+                    type="checkbox"
+                    data-form-key="${escapeHtml(stateKey)}"
+                    data-form-kind="checkbox"
+                    ${checked ? "checked" : ""}
+                    class="pmd-form-input w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>${escapeHtml(label)}</span>
+                </label>
+              `;
+            }
+
+            if (fType === "select") {
+              const options = (fAttrs.options || defaultVal || "Option A|Option B")
+                .split("|")
+                .map((o) => o.trim())
+                .filter(Boolean);
+              const currentVal = Object.prototype.hasOwnProperty.call(state.formValues, stateKey)
+                ? state.formValues[stateKey]
+                : defaultVal || options[0] || "";
+              return `
+                <div class="space-y-1">
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(label)}</label>
+                  <select
+                    data-form-key="${escapeHtml(stateKey)}"
+                    data-form-kind="select"
+                    class="pmd-form-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    ${options.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === currentVal ? "selected" : ""}>${escapeHtml(opt)}</option>`).join("")}
+                  </select>
+                </div>
+              `;
+            }
+
+            const currentText = Object.prototype.hasOwnProperty.call(state.formValues, stateKey)
+              ? state.formValues[stateKey]
+              : defaultVal;
+
+            return `
+              <div class="space-y-1">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(label)}</label>
+                <input
+                  type="text"
+                  data-form-key="${escapeHtml(stateKey)}"
+                  data-form-kind="text"
+                  value="${escapeHtml(currentText)}"
+                  class="pmd-form-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="my-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/90 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+              <span class="text-xs font-semibold text-slate-900 dark:text-white">${escapeHtml(formTitle)}</span>
+              <span class="text-[10px] font-mono uppercase text-indigo-600 dark:text-indigo-400">Interactive Form</span>
+            </div>
+            <div class="space-y-2">${fieldsHtml}</div>
+          </div>
+        `;
+      }
+
+      function renderBlockNode(block) {
+        if (block.kind === "formula-table") {
+          return renderFormulaTableBlock(block);
+        }
+        if (block.kind === "comment") {
+          return renderCommentBlock(block);
+        }
+        if (block.kind === "form") {
+          return renderFormBlock(block);
+        }
+
+        const innerHtml = (block.children || [])
+          .map((child) => (child.type === "markdown" ? renderMarkdownFragment(child.content) : renderBlockNode(child)))
+          .join("");
+
+        if (block.kind === "section") {
+          const pageNum = block.attrs.page ? `Page ${escapeHtml(block.attrs.page)}` : null;
+          const role = block.attrs.role ? escapeHtml(block.attrs.role) : null;
+          return `
+            <article class="pmd-page-sheet rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap pb-2.5 mb-3 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold">#${escapeHtml(block.id)}</span>
+                  ${role ? `<span class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">role="${role}"</span>` : ""}
+                </div>
+                ${pageNum ? `<span class="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-semibold">${pageNum}</span>` : ""}
+              </div>
+              <div>${innerHtml}</div>
+            </article>
+          `;
+        }
+
+        // Generic container block (e.g. ::: container)
+        const cType = block.attrs.type ? ` (${escapeHtml(block.attrs.type)})` : "";
+        return `
+          <div class="my-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/80 p-3.5">
+            <div class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+              :::${escapeHtml(block.kind)}${cType} — #${escapeHtml(block.id)}
+            </div>
+            <div>${innerHtml}</div>
+          </div>
+        `;
+      }
+
+      function renderPreview(parsed) {
+        const fmEntries = Object.entries(parsed.frontmatter || {});
+        const fmCard =
+          fmEntries.length > 0
+            ? `
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                Document Frontmatter
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${fmEntries
+                  .map(
+                    ([k, v]) =>
+                      `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                        <span class="text-slate-400">${escapeHtml(k)}:</span>
+                        <span>${escapeHtml(v)}</span>
+                      </span>`
+                  )
+                  .join("")}
+              </div>
+            </div>
+          `
+            : "";
+
+        const bodyHtml = (parsed.rootBlocks || [])
+          .map((node) => (node.type === "markdown" ? `<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">${renderMarkdownFragment(node.content)}</div>` : renderBlockNode(node)))
+          .join("");
+
+        els.preview.innerHTML = fmCard + (bodyHtml || `<div class="text-xs text-slate-500 italic">No content blocks yet.</div>`);
+
+        // Wire interactive form controls
+        els.preview.querySelectorAll(".pmd-form-input").forEach((input) => {
+          const handler = () => {
+            const key = input.getAttribute("data-form-key");
+            const kind = input.getAttribute("data-form-kind");
+            if (!key) return;
+            if (kind === "checkbox") {
+              state.formValues[key] = input.checked;
+            } else {
+              state.formValues[key] = input.value;
+            }
+          };
+          input.addEventListener("change", handler);
+          input.addEventListener("input", handler);
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. UI RENDERING & EVENT BINDING
+      // -----------------------------------------------------------------------
+      function getFilteredSamples() {
+        if (state.activeCategory === "all") return SAMPLES;
+        return SAMPLES.filter((s) => s.category === state.activeCategory);
+      }
+
+      function renderCategoryTabs() {
+        els.categoryTabs.innerHTML = CATEGORIES.map((cat) => {
+          const active = cat.id === state.activeCategory;
+          return `
+            <button
+              type="button"
+              data-category="${escapeHtml(cat.id)}"
+              role="tab"
+              aria-selected="${active}"
+              class="cat-tab-btn px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                active
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
+              }"
+            >
+              ${escapeHtml(cat.label)}
+            </button>
+          `;
+        }).join("");
+
+        els.categoryTabs.querySelectorAll(".cat-tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.activeCategory = btn.getAttribute("data-category") || "all";
+            const filtered = getFilteredSamples();
+            if (!filtered.some((s) => s.id === state.activeSampleId) && filtered.length > 0) {
+              state.activeSampleId = filtered[0].id;
+            }
+            renderSwitcherControls();
+            syncWorkspaceFromState();
+          });
+        });
+      }
+
+      function renderSwitcherControls() {
+        const filtered = getFilteredSamples();
+        els.sampleSelect.innerHTML = filtered
+          .map(
+            (s) =>
+              `<option value="${escapeHtml(s.id)}" ${s.id === state.activeSampleId ? "selected" : ""}>${escapeHtml(s.title)}</option>`
+          )
+          .join("");
+
+        els.sampleChips.innerHTML = filtered
+          .map((s) => {
+            const active = s.id === state.activeSampleId;
+            return `
+              <button
+                type="button"
+                data-sample-id="${escapeHtml(s.id)}"
+                class="sample-chip-btn px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+                  active
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                }"
+              >
+                ${escapeHtml(s.chipLabel)}
+              </button>
+            `;
+          })
+          .join("");
+
+        els.sampleChips.querySelectorAll(".sample-chip-btn").forEach((chip) => {
+          chip.addEventListener("click", () => {
+            state.activeSampleId = chip.getAttribute("data-sample-id");
+            renderSwitcherControls();
+            syncWorkspaceFromState();
+          });
+        });
+      }
+
+      function updateRoundTripInspector(report) {
+        els.rtFidelityScore.textContent = `${report.fidelityPct.toFixed(1)}%`;
+        els.rtFidelityBar.style.width = `${Math.min(100, Math.max(0, report.fidelityPct))}%`;
+        els.rtSectionsCount.textContent = String(report.sectionsCount);
+        els.rtContainersCount.textContent = String(report.containersCount);
+
+        if (report.isLossless) {
+          els.rtStatus.textContent = "Lossless";
+          els.rtStatus.className =
+            "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300";
+          els.rtFidelityBar.className = "h-full bg-emerald-500 transition-all duration-300";
+          els.rtFidelityScore.className = "font-mono font-semibold text-emerald-600 dark:text-emerald-400";
+        } else {
+          els.rtStatus.textContent = report.parsed.warnings.length > 0 ? "Check Syntax" : "Normalized";
+          els.rtStatus.className =
+            "px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+          els.rtFidelityBar.className = "h-full bg-amber-500 transition-all duration-300";
+          els.rtFidelityScore.className = "font-mono font-semibold text-amber-600 dark:text-amber-400";
+        }
+
+        els.rtChecksList.innerHTML = report.checks
+          .map(
+            (chk) => `
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 flex items-start justify-between gap-2 text-xs">
+              <div>
+                <div class="font-medium text-slate-800 dark:text-slate-100">${escapeHtml(chk.label)}</div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(chk.detail)}</div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                chk.ok
+                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                  : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+              }">${chk.ok ? "PASS" : "NOTE"}</span>
+            </div>
+          `
+          )
+          .join("");
+
+        els.rtDiffOutput.textContent = report.diffText || "(empty)";
+        els.rtCanonicalOutput.textContent = report.canonical || "(empty)";
+
+        els.rtAstList.innerHTML =
+          report.parsed.allBlocks.length > 0
+            ? report.parsed.allBlocks
+                .map(
+                  (b) => `
+                  <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 text-xs space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-mono font-semibold text-indigo-600 dark:text-indigo-400">:::${escapeHtml(b.kind)}</span>
+                      <span class="font-mono text-[11px] text-slate-400">L${b.startLine}–${b.endLine ?? "?"}</span>
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-600 dark:text-slate-300">id="${escapeHtml(b.id)}"</div>
+                    ${
+                      Object.keys(b.attrs || {}).length > 0
+                        ? `<div class="font-mono text-[10px] text-slate-500 break-all">${escapeHtml(JSON.stringify(b.attrs))}</div>`
+                        : ""
+                    }
+                  </div>
+                `
+                )
+                .join("")
+            : `<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs text-slate-500">No ::: blocks in current document.</div>`;
+      }
+
+      function syncWorkspaceFromState() {
+        const sample = getCurrentSample();
+        const currentText = state.sourceBySampleId[sample.id] ?? sample.source;
+
+        els.sampleCategoryBadge.textContent = getCategoryLabel(sample.category);
+        els.sampleTitle.textContent = sample.title;
+        els.sampleSummary.textContent = sample.summary;
+        els.sampleOutreachNote.textContent = sample.outreachNote;
+
+        const isDirty = currentText !== sample.source;
+        els.sampleDirtyBadge.classList.toggle("hidden", !isDirty);
+
+        if (els.editor.value !== currentText) {
+          els.editor.value = currentText;
+        }
+
+        const lineCount = currentText.length === 0 ? 0 : currentText.split("\n").length;
+        const byteCount = new Blob([currentText]).size;
+        els.editorLines.textContent = `${lineCount} ${lineCount === 1 ? "line" : "lines"}`;
+        els.editorBytes.textContent = `${byteCount} B`;
+
+        const report = computeRoundTripReport(currentText);
+
+        if (report.parsed.warnings.length === 0) {
+          els.diagnosticSummary.textContent = "0 syntax warnings";
+          els.diagnosticSummary.className = "font-medium text-emerald-700 dark:text-emerald-400";
+        } else {
+          els.diagnosticSummary.textContent = `${report.parsed.warnings.length} syntax warning(s)`;
+          els.diagnosticSummary.className = "font-medium text-amber-700 dark:text-amber-400";
+        }
+        els.diagnosticBlocks.textContent = `${report.parsed.allBlocks.length} blocks parsed`;
+
+        renderPreview(report.parsed);
+        updateRoundTripInspector(report);
+      }
+
+      function applyMobilePaneVisibility() {
+        const panes = {
+          editor: els.paneEditor,
+          preview: els.panePreview,
+          roundtrip: els.paneRoundtrip
+        };
+        Object.entries(panes).forEach(([key, el]) => {
+          if (key === state.mobilePane) {
+            el.classList.remove("hidden");
+            el.classList.add("flex");
+          } else {
+            el.classList.add("hidden");
+            el.classList.remove("flex");
+          }
+        });
+
+        document.querySelectorAll(".mobile-pane-btn").forEach((btn) => {
+          const active = btn.getAttribute("data-mobile-pane") === state.mobilePane;
+          btn.className =
+            "mobile-pane-btn py-2 px-2 rounded-lg text-xs font-semibold cursor-pointer " +
+            (active
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300");
+        });
+      }
+
+      function applyRoundTripSubtab() {
+        const panels = {
+          diff: document.getElementById("rt-panel-diff"),
+          canonical: document.getElementById("rt-panel-canonical"),
+          ast: document.getElementById("rt-panel-ast")
+        };
+        Object.entries(panels).forEach(([key, panel]) => {
+          panel.classList.toggle("hidden", key !== state.rtTab);
+        });
+
+        document.querySelectorAll(".rt-tab-btn").forEach((btn) => {
+          const active = btn.getAttribute("data-rt-tab") === state.rtTab;
+          btn.className =
+            "rt-tab-btn py-1.5 rounded-lg cursor-pointer " +
+            (active
+              ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300");
+        });
+      }
+
+      function bindEvents() {
+        els.sampleSelect.addEventListener("change", () => {
+          state.activeSampleId = els.sampleSelect.value;
+          renderSwitcherControls();
+          syncWorkspaceFromState();
+        });
+
+        els.editor.addEventListener("input", () => {
+          state.sourceBySampleId[state.activeSampleId] = els.editor.value;
+          syncWorkspaceFromState();
+        });
+
+        els.btnRoundtrip.addEventListener("click", () => {
+          const current = els.editor.value;
+          const report = computeRoundTripReport(current);
+          state.sourceBySampleId[state.activeSampleId] = report.canonical;
+          syncWorkspaceFromState();
+          state.rtTab = "diff";
+          applyRoundTripSubtab();
+          showBanner(
+            `Round-trip completed (${report.fidelityPct.toFixed(1)}% fidelity, ${report.parsed.allBlocks.length} blocks).`,
+            report.isLossless ? "info" : "warn"
+          );
+        });
+
+        els.btnResetSample.addEventListener("click", () => {
+          const sample = getCurrentSample();
+          state.sourceBySampleId[sample.id] = sample.source;
+          state.formValues = {};
+          state.formulaOverrides = {};
+          syncWorkspaceFromState();
+          showBanner(`Reset "${sample.title}" back to original sample source.`, "info");
+        });
+
+        els.btnCopyPmd.addEventListener("click", () => {
+          try {
+            els.editor.select();
+            document.execCommand("copy");
+            showBanner("Copied current .pmd source to clipboard.", "info");
+          } catch (_) {
+            showBanner("Unable to copy automatically in this environment.", "warn");
+          }
+        });
+
+        els.btnDownloadPmd.addEventListener("click", () => {
+          try {
+            const sample = getCurrentSample();
+            const blob = new Blob([els.editor.value], { type: "text/markdown;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${sample.id}.pmd`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showBanner(`Downloaded ${sample.id}.pmd`, "info");
+          } catch (err) {
+            showBanner(`Download failed: ${err.message}`, "error");
+          }
+        });
+
+        els.btnRecalcFormulas.addEventListener("click", () => {
+          els.preview.querySelectorAll(".formula-cell-input").forEach((input) => {
+            const key = input.getAttribute("data-formula-key");
+            if (key) {
+              state.formulaOverrides[key] = input.value;
+            }
+          });
+          syncWorkspaceFromState();
+          showBanner("Recalculated table formulas with updated cell values.", "info");
+        });
+
+        els.btnClearForm.addEventListener("click", () => {
+          state.formValues = {};
+          state.formulaOverrides = {};
+          syncWorkspaceFromState();
+          showBanner("Reset interactive form and formula cell overrides.", "info");
+        });
+
+        els.btnApplyCanonical.addEventListener("click", () => {
+          const canonicalText = els.rtCanonicalOutput.textContent || "";
+          state.sourceBySampleId[state.activeSampleId] = canonicalText;
+          syncWorkspaceFromState();
+          showBanner("Loaded canonical re-serialized output into the editor.", "info");
+        });
+
+        document.querySelectorAll(".mobile-pane-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.mobilePane = btn.getAttribute("data-mobile-pane") || "editor";
+            applyMobilePaneVisibility();
+          });
+        });
+
+        document.querySelectorAll(".rt-tab-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.rtTab = btn.getAttribute("data-rt-tab") || "diff";
+            applyRoundTripSubtab();
+          });
+        });
+
+        els.statusBannerClose.addEventListener("click", hideBanner);
+      }
+
+      // Initialize
+      renderCategoryTabs();
+      renderSwitcherControls();
+      bindEvents();
+      syncWorkspaceFromState();
+      applyRoundTripSubtab();
+    })();
+  </script>
+</body>
+</html>
