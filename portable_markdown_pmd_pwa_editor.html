@@ -41,6 +41,52 @@
       background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
       background-size: 16px 16px;
     }
+    /* Synchronized syntax-highlighted overlay over plain textarea */
+    .pmd-editor-stack {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 360px;
+    }
+    .pmd-editor-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 1rem;
+      margin: 0;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 13px;
+      line-height: 1.5rem;
+      letter-spacing: normal;
+      tab-size: 2;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow: auto;
+      box-sizing: border-box;
+    }
+    .pmd-highlight-layer {
+      pointer-events: none;
+      z-index: 1;
+      color: #1e293b;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pmd-highlight-layer {
+        color: #f1f5f9;
+      }
+    }
+    .pmd-input-layer {
+      position: relative;
+      z-index: 2;
+      background: transparent !important;
+      color: transparent !important;
+      caret-color: #4f46e5;
+      resize: none;
+    }
+    @media (prefers-color-scheme: dark) {
+      .pmd-input-layer {
+        caret-color: #818cf8;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500/20 selection:text-indigo-700 dark:selection:text-indigo-300">
@@ -65,6 +111,11 @@
               Live source editor, rendered preview, and lossless round-trip inspector
             </p>
           </div>
+        </div>
+
+        <!-- BRAT Release Status Callout -->
+        <div class="px-3 py-1.5 rounded-xl border border-amber-200/90 dark:border-amber-800/80 bg-amber-50/90 dark:bg-amber-950/50 text-[11px] leading-snug text-amber-900 dark:text-amber-200 max-w-md">
+          <span class="font-semibold">Obsidian Plugin (v0.1.3):</span> Merged in directory; awaiting manual staff review. Install now via <span class="font-mono font-semibold">BRAT</span> (<span class="font-mono">NetScr1be/PMD-Tools</span>).
         </div>
 
         <!-- Quick Action Controls -->
@@ -99,24 +150,6 @@
           </button>
         </div>
       </div>
-
-      <!-- Sample / Outreach Switcher Bar -->
-      <div class="border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/90 dark:bg-slate-900/60 px-3 sm:px-5 py-2">
-        <div class="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          <!-- Category Filter Pills -->
-          <div id="category-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 shrink-0" role="tablist" aria-label="Sample categories"></div>
-
-          <!-- Sample Selector Dropdown + Quick Chips -->
-          <div class="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
-            <label for="sample-select" class="sr-only">Choose a PMD sample or outreach example</label>
-            <select
-              id="sample-select"
-              class="w-full sm:w-80 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            ></select>
-            <div id="sample-chips" class="flex items-center gap-1.5 overflow-x-auto py-0.5"></div>
-          </div>
-        </div>
-      </div>
     </header>
 
     <!-- Status / Toast Banner -->
@@ -148,6 +181,9 @@
               Outreach &amp; Protocol Note
             </div>
             <p id="sample-outreach-note" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"></p>
+            <p class="mt-1.5 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+              Obsidian v0.1.3 is live on GitHub and installable via BRAT (<span class="font-mono">NetScr1be/PMD-Tools</span>) while awaiting staff review.
+            </p>
           </div>
         </div>
       </div>
@@ -155,7 +191,10 @@
 
     <!-- Mobile View Mode Switcher (visible below xl) -->
     <div class="xl:hidden px-3 sm:px-5 pt-3">
-      <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 p-1">
+      <div class="grid grid-cols-4 gap-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 p-1">
+        <button data-mobile-pane="explorer" type="button" class="mobile-pane-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+          Samples
+        </button>
         <button data-mobile-pane="editor" type="button" class="mobile-pane-btn py-2 px-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
           Source Editor
         </button>
@@ -168,10 +207,49 @@
       </div>
     </div>
 
-    <!-- Main 3-Pane Workspace -->
+    <!-- Main Workspace: Left Sample/File Column + Editor + Preview + Round-Trip Inspector -->
     <main class="flex-1 px-3 sm:px-5 py-3 grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-stretch">
-      <!-- Pane 1: Live PMD Source Editor -->
-      <section id="pane-editor" class="xl:col-span-4 flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+      <!-- Left Column: Sample & Protocol Explorer -->
+      <aside id="pane-explorer" class="hidden xl:flex xl:col-span-2 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[360px] xl:min-h-[620px]">
+        <div class="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-violet-500"></span>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              Sample Explorer
+            </h3>
+          </div>
+          <span id="explorer-count" class="text-[11px] font-mono text-slate-400">0</span>
+        </div>
+
+        <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 space-y-2.5 bg-slate-50/40 dark:bg-slate-950/30">
+          <div>
+            <label for="sample-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Quick Select
+            </label>
+            <select
+              id="sample-select"
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            ></select>
+          </div>
+
+          <div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+              Categories
+            </div>
+            <div id="category-tabs" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Sample categories"></div>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-2.5 space-y-2 bg-slate-50/30 dark:bg-slate-950/20">
+          <div class="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Protocol &amp; Outreach Files
+          </div>
+          <div id="sample-chips" class="flex flex-col gap-1.5"></div>
+        </div>
+      </aside>
+
+      <!-- Pane 1: Live PMD Source Editor with Syntax Highlighting -->
+      <section id="pane-editor" class="flex xl:col-span-3 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
         <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
@@ -185,94 +263,25 @@
           </div>
         </div>
 
-        <div class="relative flex-1 flex flex-col">
+        <div class="pmd-editor-stack bg-white dark:bg-slate-950">
+          <pre id="pmd-highlight" aria-hidden="true" class="pmd-editor-layer pmd-highlight-layer"></pre>
           <textarea
             id="pmd-editor"
             spellcheck="false"
             aria-label="Portable Markdown source editor"
-            class="flex-1 w-full p-4 font-mono text-xs sm:text-[13px] leading-6 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 resize-none focus:outline-none"
+            class="pmd-editor-layer pmd-input-layer focus:outline-none"
           ></textarea>
         </div>
 
         <div id="parser-diagnostics" class="px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 text-[11px] flex items-center justify-between gap-2">
           <span id="diagnostic-summary" class="font-medium text-emerald-700 dark:text-emerald-400">0 syntax warnings</span>
+          <span id="core-binding-status" class="font-mono text-slate-500 dark:text-slate-400">core: checking</span>
           <span id="diagnostic-blocks" class="font-mono text-slate-500 dark:text-slate-400">0 blocks parsed</span>
         </div>
       </section>
 
       <!-- Pane 2: Rendered Preview -->
-      <section id="pane-preview" class="hidden xl:flex xl:col-span-5 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
-        <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900 flex-wrap">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              Rendered Preview
-            </h3>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button
-              id="btn-recalc-formulas"
-              type="button"
-              class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-            >
-              Recalc Formulas
-            </button>
-            <button
-              id="btn-clear-form"
-              type="button"
-              class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-            >
-              Reset Interactive State
-            </button>
-          </div>
-        </div>
-
-        <div id="pmd-preview" class="flex-1 p-4 sm:p-6 overflow-y-auto bg-slate-100/70 dark:bg-slate-950/60 space-y-4"></div>
-      </section>
-
-      <!-- Pane 3: Round-Trip Inspector -->
-      <section id="pane-roundtrip" class="hidden xl:flex xl:col-span-3 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
-        <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              Round-Trip Inspector
-            </h3>
-          </div>
-          <span id="roundtrip-status" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-            Lossless
-          </span>
-        </div>
-
-        <div class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/50 dark:bg-slate-950/40">
-          <!-- Round-Trip Summary Card -->
-          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-slate-500 dark:text-slate-400">Canonical Fidelity</span>
-              <span id="rt-fidelity-score" class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">100.0%</span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <div id="rt-fidelity-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-1 text-[11px]">
-              <div class="rounded-lg bg-slate-50 dark:bg-slate-950 p-2 border border-slate-200/70 dark:border-slate-800">
-                <div class="text-slate-400">Sections</div>
-                <div id="rt-sections-count" class="font-mono font-semibold text-sm text-slate-800 dark:text-slate-100">0</div>
-              </div>
-              <div class="rounded-lg bg-slate-50 dark:bg-slate-950 p-2 border border-slate-200/70 dark:border-slate-800">
-                <div class="text-slate-400">Containers</div>
-                <div id="rt-containers-count" class="font-mono font-semibold text-sm text-slate-800 dark:text-slate-100">0</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Inspector Sub-tabs -->
-          <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/70 p-1 text-[11px] font-semibold">
-            <button data-rt-tab="diff" type="button" class="rt-tab-btn py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
-              Diff &amp; Checks
-            </button>
-            <button data-rt-tab="canonical" type="button" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
-              Canonical
+      <section id="pane-preview" class="hidden xl:flex xl:col-span-4 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
             </button>
             <button data-rt-tab="ast" type="button" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
               Blocks / AST
@@ -326,334 +335,7 @@
       "use strict";
 
       // -----------------------------------------------------------------------
-      // 1. SAMPLE & OUTREACH LIBRARY
-      // Covers:
-      //  - Plain-Text Notes vs. Structured/Shareable Documents
-      //  - Fixed Layout & Section Semantics
-      //  - Tables, Formulas, Comments & Forms
-      //  - Obsidian Vault Round-Trip Workflows
-      // -----------------------------------------------------------------------
-      const CATEGORIES = [
-        { id: "all", label: "All Samples" },
-        { id: "outreach", label: "Plain-Text vs. Shareable" },
-        { id: "layout", label: "Fixed Layout & Sections" },
-        { id: "interactive", label: "Tables, Formulas, Comments & Forms" },
-        { id: "obsidian", label: "Obsidian Vault Round-Trip" }
-      ];
-
-      const SAMPLES = [
-        {
-          id: "plain-vs-structured",
-          category: "outreach",
-          chipLabel: "Plain Note vs. Shareable",
-          title: "Plain-Text Note vs. Shareable Structured Document",
-          summary: "Shows how an ordinary plain-text engineering memo upgrades into a self-contained, shareable .pmd container with explicit metadata, audience scope, and callout structure without losing readable plain text.",
-          outreachNote: "Outreach angle: Plain Markdown is effortless to edit in any text editor, but loses structural guarantees and handoff clarity once shared outside your own notes.",
-          source: `---
-pmd: "0.1"
-doc_id: memo-plain-vs-shareable-01
-title: "Q1 Release Readiness Memo"
-status: "shareable-brief"
-author: "Engineering Notes"
-portable_profile: "plain-text-first"
----
-
-::: section {id="sec-context" role="executive-summary" page="1"}
-# Q1 Release Readiness Memo
-
-Plain Markdown shines when jotting down rough notes or diffing changes in Git. The friction starts when a note becomes a handoff artifact for teammates, reviewers, or stakeholders who need clear structure and unambiguous status.
-
-> Note: Everything in this \`.pmd\` file remains readable plain text, while explicit section and metadata blocks keep document intent intact when shared.
-
-## Decision Checklist
-- [x] Core parser passes deterministic round-trip tests
-- [x] Export bundle includes embedded reference metadata
-- [ ] Final sign-off from release reviewers
-:::
-`
-        },
-        {
-          id: "outreach-spec-handoff",
-          category: "outreach",
-          chipLabel: "Spec & Handoff Brief",
-          title: "Architecture Spec Handoff Without Export Drift",
-          summary: "Demonstrates a multi-part technical handoff where plain-text readability is preserved alongside explicit ownership, change summary, and verification rules.",
-          outreachNote: "Outreach angle: Instead of exporting a one-way snapshot that goes stale immediately, a structured plain-text container keeps source and handoff aligned.",
-          source: `---
-pmd: "0.1"
-doc_id: handoff-spec-02
-title: "Container Serialization Handoff"
-owner: "Platform Tooling"
-target_release: "0.1.3"
----
-
-::: section {id="sec-overview" role="specification" page="1"}
-# Container Serialization Handoff
-
-Teams often bounce between raw \`.md\` drafts and locked export formats. Portable Markdown keeps the document editable as text while marking structural boundaries explicitly.
-
-### Key Guarantees
-1. **Readable source:** No opaque binary wrapper required to inspect content.
-2. **Explicit sections:** Boundaries map cleanly across editors and previews.
-3. **Round-trip safety:** Re-serializing preserves section roles and metadata.
-:::
-`
-        },
-        {
-          id: "fixed-layout-sections",
-          category: "layout",
-          chipLabel: "Fixed Page & Sections",
-          title: "Fixed Page Layout & Semantic Sections",
-          summary: "Illustrates multi-page section semantics (page=\"1\", page=\"2\", role=\"cover\" / role=\"appendix\") and fixed-aspect page sheet framing for predictable layout inspection.",
-          outreachNote: "Outreach angle: Markdown leaves pagination and section roles to each viewer; .pmd encodes page and section semantics directly in the document.",
-          source: `---
-pmd: "0.1"
-doc_id: layout-fixed-pages-03
-title: "Field Operations Playbook"
-page_size: "Letter"
-margins: "0.75in"
-layout_mode: "fixed-section"
----
-
-::: section {id="page-1" role="cover-header" page="1" break="page"}
-# Page 1 — Operational Summary
-
-This section is tagged with \`page="1"\` and \`role="cover-header"\` so layout-aware renderers treat it as a distinct page frame rather than an endless scroll.
-
-- **Layout Profile:** Fixed section boundaries with explicit page markers
-- **Typography Intent:** Crisp hierarchy with predictable spacing
-:::
-
-::: section {id="page-2" role="appendix" page="2" break="page"}
-# Page 2 — Appendix & Escalation Matrix
-
-When a document moves to print or structured review, \`page="2"\` separates supplementary tables and escalation steps cleanly onto the next sheet.
-
-| Tier | Trigger | Response Window |
-| --- | --- | --- |
-| P1 | Container parse failure | Immediate |
-| P2 | Section layout mismatch | Same day |
-:::
-`
-        },
-        {
-          id: "layout-columns-callout",
-          category: "layout",
-          chipLabel: "Section Roles & Framing",
-          title: "Semantic Section Roles & Print Framing",
-          summary: "Shows distinct semantic sections—abstract, architecture notes, and sign-off footer—designed to stay coherent across desktop and mobile previews.",
-          outreachNote: "Outreach angle: Semantic roles let tools style and navigate documents by purpose (abstract, procedure, sign-off) rather than guessing from heading depth alone.",
-          source: `---
-pmd: "0.1"
-doc_id: layout-semantic-roles-04
-title: "Document Layout Semantics"
-layout_mode: "semantic-flow"
----
-
-::: section {id="sec-abstract" role="abstract" page="1"}
-## Abstract
-
-Standard Markdown treats every \`##\` heading identically. Semantic PMD sections distinguish an abstract from procedural steps or sign-off blocks.
-:::
-
-::: section {id="sec-procedure" role="procedure" page="1"}
-## Procedure
-
-1. Open the sample in the PMD PWA Editor.
-2. Inspect how each \`::: section\` maps to a structured block.
-3. Modify text or attributes and run **Run Round-Trip**.
-:::
-`
-        },
-        {
-          id: "tables-formulas-demo",
-          category: "interactive",
-          chipLabel: "Tables & Formulas",
-          title: "Structured Tables with Formula Evaluation",
-          summary: "Includes a live formula-aware table supporting SUM() and AVG() expressions so you can edit numeric cells and recalculate totals interactively.",
-          outreachNote: "Outreach angle: Plain Markdown tables are static text; PMD samples can pair tabular data with formula expressions that stay visible in source and inspectable in preview.",
-          source: `---
-pmd: "0.1"
-doc_id: interactive-formulas-05
-title: "Sprint Capacity & Budget Table"
-formulas: "enabled"
----
-
-::: section {id="sec-budget" role="financial-table" page="1"}
-# Sprint Capacity & Effort Estimate
-
-Edit the hours or rate values below and click **Recalc Formulas** in the preview pane to verify calculated totals.
-
-::: formula-table {id="tbl-sprint-costs"}
-| Workstream | Hours | Rate ($/hr) | Subtotal ($) |
-| --- | --- | --- | --- |
-| Parser & Round-Trip | 14 | 120 | =14 * 120 |
-| PWA Preview & UI | 10 | 120 | =10 * 120 |
-| Obsidian Plugin Sync | 8 | 120 | =8 * 120 |
-| Total / Avg Rate | =SUM(B2:B4) | =AVG(C2:C4) | =SUM(D2:D4) |
-:::
-:::
-`
-        },
-        {
-          id: "comments-and-forms-demo",
-          category: "interactive",
-          chipLabel: "Comments & Forms",
-          title: "Inline Reviewer Comments & Interactive Form Fields",
-          summary: "Demonstrates structured reviewer comment threads alongside interactive form controls (text, select, checkbox) inside a PMD document.",
-          outreachNote: "Outreach angle: Reviews and sign-offs usually scatter across chat threads and side notes; PMD can represent comments and form fields right alongside document content.",
-          source: `---
-pmd: "0.1"
-doc_id: interactive-comments-forms-06
-title: "Release Sign-Off & Review Comments"
-review_mode: "active"
----
-
-::: section {id="sec-review" role="review-workflow" page="1"}
-# Release Sign-Off & Comments
-
-::: comment {id="cmt-1" author="Reviewer A" status="open" anchor="Release Checklist"}
-Checked the round-trip diff on all built-in samples—whitespace normalization around section fences is clean.
-:::
-
-::: comment {id="cmt-2" author="Reviewer B" status="resolved" anchor="Manifest Parity"}
-Confirmed root and plugin manifests stay aligned when version bumping.
-:::
-
-::: form {id="frm-release-signoff" title="Reviewer Sign-Off"}
-- field [text] (label="Reviewer Name", required="true"): Patrick
-- field [select] (label="Readiness Verdict", options="Ready for Release|Needs Minor Polish|Hold"): Ready for Release
-- field [checkbox] (label="Verified round-trip output has zero unexpected drift"): checked
-:::
-:::
-`
-        },
-        {
-          id: "obsidian-vault-roundtrip",
-          category: "obsidian",
-          chipLabel: "Obsidian Vault Round-Trip",
-          title: "Obsidian Vault Note to .pmd Round-Trip Workflow",
-          summary: "Models an Obsidian vault note with frontmatter, wikilinks, and task items round-tripping into a PMD container and back without losing vault context.",
-          outreachNote: "Outreach angle: Obsidian users already keep rich Markdown vaults—the plugin and PWA let you author, preview, and round-trip .pmd containers without abandoning vault habits.",
-          source: `---
-pmd: "0.1"
-doc_id: obsidian-vault-note-07
-title: "Vault Project Note — Portable Markdown"
-obsidian_vault: "PMD-Workspace"
-note_path: "Projects/Portable Markdown/Launch Notes.md"
-tags: ["pmd", "obsidian", "round-trip"]
----
-
-::: section {id="sec-vault-note" role="vault-document" page="1"}
-# Vault Project Note: Portable Markdown
-
-Working inside an Obsidian vault means linking ideas like [[PMD Spec Notes]] and [[Obsidian Plugin Checklist]] while keeping plain-text files under version control.
-
-## Vault Tasks
-- [x] Verify relative imports work without node_modules symlink
-- [x] Align root and package manifest versions (0.1.3)
-- [ ] Test round-trip edit on mobile and desktop vaults
-
-::: container {id="obsidian-meta" type="vault-link-index"}
-- Source Vault: PMD-Workspace
-- Linked Notes: [[PMD Spec Notes]], [[Obsidian Plugin Checklist]]
-- Round-Trip Target: portable-markdown (.pmd)
-:::
-:::
-`
-        },
-        {
-          id: "obsidian-multi-section-sync",
-          category: "obsidian",
-          chipLabel: "Obsidian Multi-Section",
-          title: "Multi-Section Vault Container & Round-Trip Check",
-          summary: "Tests round-tripping a structured vault container that combines meeting notes, action items, and embedded container blocks.",
-          outreachNote: "Outreach angle: When a vault note grows into a structured brief, PMD preserves section boundaries during round-trips instead of flattening everything into one blob.",
-          source: `---
-pmd: "0.1"
-doc_id: obsidian-multi-section-08
-title: "Weekly Vault Sync & Action Log"
-obsidian_vault: "Personal-Knowledge"
-sync_mode: "bidirectional-check"
----
-
-::: section {id="sec-notes" role="meeting-notes" page="1"}
-# Weekly Vault Sync
-
-Captured directly from vault notes before sharing an external summary:
-
-- Discussed plain-text readability vs. structured layout guarantees.
-- Verified all outreach examples are loadable and testable in the PWA UI.
-:::
-
-::: section {id="sec-actions" role="action-items" page="1"}
-## Follow-Up Actions
-
-- [x] Expose all protocol and outreach examples via UI switcher
-- [ ] Confirm round-trip diff stays lossless on custom edits
-:::
-`
-        }
-      ];
-
-      // -----------------------------------------------------------------------
-      // 2. APPLICATION STATE
-      // -----------------------------------------------------------------------
-      const state = {
-        activeCategory: "all",
-        activeSampleId: SAMPLES[0].id,
-        sourceBySampleId: Object.fromEntries(SAMPLES.map((s) => [s.id, s.source])),
-        mobilePane: "editor",
-        rtTab: "diff",
-        formValues: {},
-        formulaOverrides: {}
-      };
-
-      // -----------------------------------------------------------------------
-      // 3. DOM REFERENCES
-      // -----------------------------------------------------------------------
-      const els = {
-        categoryTabs: document.getElementById("category-tabs"),
-        sampleSelect: document.getElementById("sample-select"),
-        sampleChips: document.getElementById("sample-chips"),
-        sampleCategoryBadge: document.getElementById("sample-category-badge"),
-        sampleTitle: document.getElementById("sample-title"),
-        sampleSummary: document.getElementById("sample-summary"),
-        sampleOutreachNote: document.getElementById("sample-outreach-note"),
-        sampleDirtyBadge: document.getElementById("sample-dirty-badge"),
-        editor: document.getElementById("pmd-editor"),
-        editorLines: document.getElementById("editor-lines"),
-        editorBytes: document.getElementById("editor-bytes"),
-        diagnosticSummary: document.getElementById("diagnostic-summary"),
-        diagnosticBlocks: document.getElementById("diagnostic-blocks"),
-        preview: document.getElementById("pmd-preview"),
-        rtStatus: document.getElementById("roundtrip-status"),
-        rtFidelityScore: document.getElementById("rt-fidelity-score"),
-        rtFidelityBar: document.getElementById("rt-fidelity-bar"),
-        rtSectionsCount: document.getElementById("rt-sections-count"),
-        rtContainersCount: document.getElementById("rt-containers-count"),
-        rtChecksList: document.getElementById("rt-checks-list"),
-        rtDiffOutput: document.getElementById("rt-diff-output"),
-        rtCanonicalOutput: document.getElementById("rt-canonical-output"),
-        rtAstList: document.getElementById("rt-ast-list"),
-        paneEditor: document.getElementById("pane-editor"),
-        panePreview: document.getElementById("pane-preview"),
-        paneRoundtrip: document.getElementById("pane-roundtrip"),
-        statusBanner: document.getElementById("status-banner"),
-        statusBannerInner: document.getElementById("status-banner-inner"),
-        statusBannerText: document.getElementById("status-banner-text"),
-        statusBannerClose: document.getElementById("status-banner-close"),
-        btnRoundtrip: document.getElementById("btn-roundtrip"),
-        btnResetSample: document.getElementById("btn-reset-sample"),
-        btnCopyPmd: document.getElementById("btn-copy-pmd"),
-        btnDownloadPmd: document.getElementById("btn-download-pmd"),
-        btnRecalcFormulas: document.getElementById("btn-recalc-formulas"),
-        btnClearForm: document.getElementById("btn-clear-form"),
-        btnApplyCanonical: document.getElementById("btn-apply-canonical")
-      };
-
-      // -----------------------------------------------------------------------
-      // 4. UTILITIES & PARSER / SERIALIZER / ROUND-TRIP ENGINE
+      // 4. UTILITIES, SYNTAX HIGHLIGHTER & CORE-BACKED ADAPTER
       // -----------------------------------------------------------------------
       function escapeHtml(str) {
         return String(str)
@@ -662,6 +344,81 @@ Captured directly from vault notes before sharing an external summary:
           .replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;")
           .replace(/'/g, "&#39;");
+      }
+
+      /**
+       * Renders syntax-highlighted HTML for .pmd source (frontmatter, ::: fences/attributes,
+       * headings, wikilinks, inline code, and bold text) while keeping exact line/character alignment.
+       */
+      function highlightPmdSource(rawText) {
+        const normalized = String(rawText || "").replace(/\r\n/g, "\n");
+        const lines = normalized.split("\n");
+        let inFrontmatter = false;
+        let frontmatterClosed = false;
+
+        return lines
+          .map((line, idx) => {
+            const trimmed = line.trim();
+
+            if (idx === 0 && trimmed === "---") {
+              inFrontmatter = true;
+              return `<span class="text-purple-600 dark:text-purple-400 font-semibold">${escapeHtml(line)}</span>`;
+            }
+
+            if (inFrontmatter && !frontmatterClosed) {
+              if (trimmed === "---") {
+                inFrontmatter = false;
+                frontmatterClosed = true;
+                return `<span class="text-purple-600 dark:text-purple-400 font-semibold">${escapeHtml(line)}</span>`;
+              }
+              const kvMatch = line.match(/^(\s*)([a-zA-Z0-9_-]+)(\s*:\s*)(.*)$/);
+              if (kvMatch) {
+                return (
+                  escapeHtml(kvMatch[1]) +
+                  `<span class="text-sky-700 dark:text-sky-300 font-medium">${escapeHtml(kvMatch[2])}</span>` +
+                  escapeHtml(kvMatch[3]) +
+                  `<span class="text-emerald-700 dark:text-emerald-300">${escapeHtml(kvMatch[4])}</span>`
+                );
+              }
+              return `<span class="text-slate-500 dark:text-slate-400">${escapeHtml(line)}</span>`;
+            }
+
+            if (/^\s*:::\s*$/.test(line)) {
+              return `<span class="text-amber-700 dark:text-amber-300 font-semibold">${escapeHtml(line)}</span>`;
+            }
+
+            const openBlockMatch = line.match(/^(\s*)(:::)(\s+)([a-zA-Z0-9_-]+)(.*)$/);
+            if (openBlockMatch) {
+              const restHighlighted = escapeHtml(openBlockMatch[5]).replace(
+                /([a-zA-Z0-9_-]+)(=)(&quot;[^&]*&quot;)/g,
+                '<span class="text-cyan-700 dark:text-cyan-300">$1</span>$2<span class="text-emerald-700 dark:text-emerald-300">$3</span>'
+              );
+              return (
+                escapeHtml(openBlockMatch[1]) +
+                `<span class="text-amber-700 dark:text-amber-300 font-semibold">${escapeHtml(openBlockMatch[2])}</span>` +
+                escapeHtml(openBlockMatch[3]) +
+                `<span class="text-indigo-700 dark:text-indigo-300 font-semibold">${escapeHtml(openBlockMatch[4])}</span>` +
+                restHighlighted
+              );
+            }
+
+            if (/^\s*#{1,6}\s+/.test(line)) {
+              return `<span class="text-indigo-700 dark:text-indigo-300 font-semibold">${escapeHtml(line)}</span>`;
+            }
+
+            let out = escapeHtml(line);
+            out = out.replace(/\[\[([^\]]+)\]\]/g, '<span class="text-purple-700 dark:text-purple-300 font-medium">[[$1]]</span>');
+            out = out.replace(/`([^`]+)`/g, '<span class="text-amber-700 dark:text-amber-300">`$1`</span>');
+            out = out.replace(/\*\*([^*]+)\*\*/g, '<span class="font-semibold text-slate-900 dark:text-white">**$1**</span>');
+            return out;
+          })
+          .join("\n") + (normalized.endsWith("\n") ? "\n" : "");
+      }
+
+      function syncHighlightScroll() {
+        if (!els.highlight) return;
+        els.highlight.scrollTop = els.editor.scrollTop;
+        els.highlight.scrollLeft = els.editor.scrollLeft;
       }
 
       function showBanner(message, tone) {
@@ -702,190 +459,61 @@ Captured directly from vault notes before sharing an external summary:
         return attrs;
       }
 
-      function serializeAttributes(attrs) {
-        const keys = Object.keys(attrs || {});
-        if (!keys.length) return "";
-        return " " + keys.map((k) => `${k}="${attrs[k]}"`).join(" ");
-      }
-
       /**
-       * Parses PMD frontmatter and nested/sequential `::: <kind> {attrs}` ... `:::` blocks.
+       * Delegates parsing and serialization to @pmd-tools/core when exposed on the host/global scope,
+       * falling back to a minimal pass-through adapter only when running standalone without core.
        */
-      function parsePmdDocument(rawText) {
-        const warnings = [];
-        const normalized = String(rawText || "").replace(/\r\n/g, "\n");
-        const lines = normalized.split("\n");
-
-        const frontmatter = {};
-        let bodyStartIndex = 0;
-
-        if (lines[0] && lines[0].trim() === "---") {
-          let endIdx = -1;
-          for (let i = 1; i < lines.length; i++) {
-            if (lines[i].trim() === "---") {
-              endIdx = i;
-              break;
-            }
-          }
-          if (endIdx !== -1) {
-            for (let i = 1; i < endIdx; i++) {
-              const line = lines[i].trim();
-              if (!line || line.startsWith("#")) continue;
-              const colonIdx = line.indexOf(":");
-              if (colonIdx > 0) {
-                const key = line.slice(0, colonIdx).trim();
-                let val = line.slice(colonIdx + 1).trim();
-                if (
-                  (val.startsWith('"') && val.endsWith('"')) ||
-                  (val.startsWith("'") && val.endsWith("'"))
-                ) {
-                  val = val.slice(1, -1);
-                }
-                frontmatter[key] = val;
-              }
-            }
-            bodyStartIndex = endIdx + 1;
-          } else {
-            warnings.push("Frontmatter opened with '---' but no closing '---' found.");
-          }
+      function getCoreBinding() {
+        const core = window.PmdCore || globalThis.PmdCore || null;
+        if (core && typeof core.parsePmdDocument === "function" && typeof core.serializePmdDocument === "function") {
+          return {
+            connected: true,
+            parse: (src) => core.parsePmdDocument(src),
+            serialize: (doc) => core.serializePmdDocument(doc)
+          };
         }
-
-        const openStack = [];
-        const rootBlocks = [];
-        const allBlocks = [];
-
-        function appendContent(targetList, text) {
-          if (!text.length) return;
-          const prev = targetList[targetList.length - 1];
-          if (prev && prev.type === "markdown") {
-            prev.content += "\n" + text;
-          } else {
-            targetList.push({
-              type: "markdown",
-              content: text
-            });
-          }
-        }
-
-        for (let i = bodyStartIndex; i < lines.length; i++) {
-          const line = lines[i];
-          const trimmed = line.trim();
-
-          const openMatch = trimmed.match(/^:::\s*([a-zA-Z0-9_-]+)\s*(?:\{([^}]*)\})?\s*$/);
-          if (openMatch) {
-            const kind = openMatch[1];
-            const attrs = parseAttributes(openMatch[2] || "");
-            const node = {
-              id: attrs.id || `${kind}-${allBlocks.length + 1}`,
-              type: "block",
-              kind,
-              attrs,
-              children: [],
-              startLine: i + 1,
-              endLine: null
-            };
-            allBlocks.push(node);
-            if (openStack.length > 0) {
-              openStack[openStack.length - 1].children.push(node);
-            } else {
-              rootBlocks.push(node);
-            }
-            openStack.push(node);
-            continue;
-          }
-
-          if (trimmed === ":::") {
-            if (openStack.length > 0) {
-              const closed = openStack.pop();
-              closed.endLine = i + 1;
-            } else {
-              warnings.push(`Line ${i + 1}: Unexpected closing ':::' without an opening block.`);
-            }
-            continue;
-          }
-
-          if (openStack.length > 0) {
-            appendContent(openStack[openStack.length - 1].children, line);
-          } else {
-            appendContent(rootBlocks, line);
-          }
-        }
-
-        while (openStack.length > 0) {
-          const unclosed = openStack.pop();
-          unclosed.endLine = lines.length;
-          warnings.push(`Line ${unclosed.startLine}: Unclosed ':::${unclosed.kind}' block.`);
-        }
-
         return {
-          frontmatter,
-          rootBlocks,
-          allBlocks,
-          warnings,
-          normalizedSource: normalized
+          connected: false,
+          parse: (rawText) => {
+            const normalized = String(rawText || "").replace(/\r\n/g, "\n");
+            return {
+              frontmatter: {},
+              rootBlocks: normalized.trim() ? [{ type: "markdown", content: normalized }] : [],
+              allBlocks: [],
+              warnings: ["Bind window.PmdCore (@pmd-tools/core) for full spec parsing and serialization."],
+              normalizedSource: normalized
+            };
+          },
+          serialize: (parsed) => parsed.normalizedSource || ""
         };
       }
 
-      /**
-       * Re-serializes a parsed PMD document back into canonical plain-text .pmd format.
-       */
-      function serializePmdDocument(parsed) {
-        const parts = [];
-        const fmEntries = Object.entries(parsed.frontmatter || {});
-        if (fmEntries.length > 0) {
-          parts.push("---");
-          for (const [k, v] of fmEntries) {
-            const safeVal = String(v).replace(/"/g, '\\"');
-            parts.push(`${k}: "${safeVal}"`);
-          }
-          parts.push("---");
-        }
+      function parseWithCore(rawText) {
+        const adapter = getCoreBinding();
+        const normalized = String(rawText || "").replace(/\r\n/g, "\n");
+        const doc = adapter.parse(normalized);
+        return {
+          coreConnected: adapter.connected,
+          frontmatter: doc.frontmatter || {},
+          rootBlocks: doc.rootBlocks || [],
+          allBlocks: doc.allBlocks || [],
+          warnings: doc.warnings || [],
+          normalizedSource: doc.normalizedSource ?? normalized,
+          _doc: doc
+        };
+      }
 
-        function emitNodes(nodes, outLines) {
-          for (const node of nodes || []) {
-            if (node.type === "markdown") {
-              const mdLines = String(node.content || "").split("\n");
-              // Trim purely leading/trailing blank lines only when inside block or separating blocks
-              while (mdLines.length > 0 && mdLines[0].trim() === "") mdLines.shift();
-              while (mdLines.length > 0 && mdLines[mdLines.length - 1].trim() === "") mdLines.pop();
-              if (mdLines.length > 0) {
-                outLines.push(...mdLines);
-                outLines.push("");
-              }
-            } else if (node.type === "block") {
-              const attrStr = serializeAttributes(node.attrs);
-              outLines.push(`::: ${node.kind}${attrStr}`);
-              const inner = [];
-              emitNodes(node.children, inner);
-              while (inner.length > 0 && inner[inner.length - 1] === "") inner.pop();
-              outLines.push(...inner);
-              outLines.push(":::");
-              outLines.push("");
-            }
-          }
-        }
-
-        const bodyLines = [];
-        emitNodes(parsed.rootBlocks, bodyLines);
-        while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1] === "") {
-          bodyLines.pop();
-        }
-
-        if (parts.length > 0 && bodyLines.length > 0) {
-          return parts.join("\n") + "\n\n" + bodyLines.join("\n") + "\n";
-        }
-        if (parts.length > 0) {
-          return parts.join("\n") + "\n";
-        }
-        return bodyLines.join("\n") + (bodyLines.length ? "\n" : "");
+      function serializeWithCore(parsed) {
+        const adapter = getCoreBinding();
+        return adapter.serialize(parsed._doc || parsed);
       }
 
       /**
-       * Computes line-by-line diff and fidelity metrics between original/edited source and round-tripped canonical text.
+       * Computes line-by-line diff and fidelity metrics using the core parser/serializer.
        */
       function computeRoundTripReport(sourceText) {
-        const parsed = parsePmdDocument(sourceText);
-        const canonical = serializePmdDocument(parsed);
+        const parsed = parseWithCore(sourceText);
+        const canonical = serializeWithCore(parsed);
 
         const srcLines = parsed.normalizedSource.replace(/\n$/, "").split("\n");
         const canLines = canonical.replace(/\n$/, "").split("\n");
@@ -924,9 +552,9 @@ Captured directly from vault notes before sharing an external summary:
 
         const checks = [
           {
-            label: "Frontmatter metadata header",
-            ok: Object.keys(parsed.frontmatter).length > 0,
-            detail: `${Object.keys(parsed.frontmatter).length} keys detected`
+            label: "@pmd-tools/core binding",
+            ok: parsed.coreConnected,
+            detail: parsed.coreConnected ? "Using core parser/serializer" : "Standalone fallback (no core bound)"
           },
           {
             label: "Balanced ::: block delimiters",
@@ -1511,6 +1139,10 @@ Captured directly from vault notes before sharing an external summary:
 
       function renderSwitcherControls() {
         const filtered = getFilteredSamples();
+        if (els.explorerCount) {
+          els.explorerCount.textContent = String(filtered.length);
+        }
+
         els.sampleSelect.innerHTML = filtered
           .map(
             (s) =>
@@ -1525,13 +1157,14 @@ Captured directly from vault notes before sharing an external summary:
               <button
                 type="button"
                 data-sample-id="${escapeHtml(s.id)}"
-                class="sample-chip-btn px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition cursor-pointer ${
+                class="sample-chip-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-medium transition cursor-pointer flex items-center justify-between gap-2 ${
                   active
-                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700"
                 }"
               >
-                ${escapeHtml(s.chipLabel)}
+                <span class="truncate font-mono text-[11px]">${escapeHtml(s.id)}.pmd</span>
+                <span class="text-[10px] opacity-80 shrink-0">${escapeHtml(s.chipLabel)}</span>
               </button>
             `;
           })
@@ -1625,6 +1258,10 @@ Captured directly from vault notes before sharing an external summary:
         if (els.editor.value !== currentText) {
           els.editor.value = currentText;
         }
+        if (els.highlight) {
+          els.highlight.innerHTML = highlightPmdSource(currentText);
+          syncHighlightScroll();
+        }
 
         const lineCount = currentText.length === 0 ? 0 : currentText.split("\n").length;
         const byteCount = new Blob([currentText]).size;
@@ -1632,6 +1269,11 @@ Captured directly from vault notes before sharing an external summary:
         els.editorBytes.textContent = `${byteCount} B`;
 
         const report = computeRoundTripReport(currentText);
+
+        const coreStatusEl = document.getElementById("core-binding-status");
+        if (coreStatusEl) {
+          coreStatusEl.textContent = report.parsed.coreConnected ? "core: @pmd-tools/core" : "core: standalone fallback";
+        }
 
         if (report.parsed.warnings.length === 0) {
           els.diagnosticSummary.textContent = "0 syntax warnings";
@@ -1648,11 +1290,13 @@ Captured directly from vault notes before sharing an external summary:
 
       function applyMobilePaneVisibility() {
         const panes = {
+          explorer: els.paneExplorer,
           editor: els.paneEditor,
           preview: els.panePreview,
           roundtrip: els.paneRoundtrip
         };
         Object.entries(panes).forEach(([key, el]) => {
+          if (!el) return;
           if (key === state.mobilePane) {
             el.classList.remove("hidden");
             el.classList.add("flex");
@@ -1704,7 +1348,7 @@ Captured directly from vault notes before sharing an external summary:
           syncWorkspaceFromState();
         });
 
-        els.btnRoundtrip.addEventListener("click", () => {
+        els.editor.addEventListener("scroll", syncHighlightScroll);
           const current = els.editor.value;
           const report = computeRoundTripReport(current);
           state.sourceBySampleId[state.activeSampleId] = report.canonical;
