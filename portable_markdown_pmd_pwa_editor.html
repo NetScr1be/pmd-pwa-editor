@@ -731,9 +731,28 @@ Vault notes and structured blocks stay readable as plain text on disk.
           connected: false,
           parse: (rawText) => {
             const normalized = String(rawText || "").replace(/\r\n/g, "\n");
+            const lines = normalized.split("\n");
+            let frontmatter = {};
+            let bodyStart = 0;
+            if (lines[0] && lines[0].trim() === "---") {
+              const closeIdx = lines.indexOf("---", 1);
+              if (closeIdx > 0) {
+                for (const fmLine of lines.slice(1, closeIdx)) {
+                  const kvMatch = /^\s*([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(fmLine);
+                  if (kvMatch) {
+                    const rawValue = kvMatch[2].trim();
+                    const unquoted = /^"(.*)"$/.exec(rawValue);
+                    frontmatter[kvMatch[1]] = unquoted ? unquoted[1] : rawValue;
+                  }
+                }
+                bodyStart = closeIdx + 1;
+                while (bodyStart < lines.length && lines[bodyStart].trim() === "") bodyStart++;
+              }
+            }
+            const bodyText = lines.slice(bodyStart).join("\n");
             return {
-              frontmatter: {},
-              rootBlocks: normalized.trim() ? [{ type: "markdown", content: normalized }] : [],
+              frontmatter,
+              rootBlocks: bodyText.trim() ? [{ type: "markdown", content: bodyText }] : [],
               allBlocks: [],
               warnings: ["Bind window.PmdCore (@pmd-tools/core) for full spec parsing and serialization."],
               normalizedSource: normalized
