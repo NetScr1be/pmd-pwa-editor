@@ -185,26 +185,15 @@
     <!-- Active Sample Context Strip -->
     <section class="px-3 sm:px-5 pt-3">
       <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 sm:p-4 shadow-sm">
-        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
-          <div class="space-y-1 min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span id="sample-category-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70"></span>
-              <h2 id="sample-title" class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white"></h2>
-              <span id="sample-dirty-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70">
-                Modified in editor
-              </span>
-            </div>
-            <p id="sample-summary" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300"></p>
+        <div class="space-y-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="sample-category-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70"></span>
+            <h2 id="sample-title" class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white"></h2>
+            <span id="sample-dirty-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70">
+              Modified in editor
+            </span>
           </div>
-          <div class="md:max-w-md w-full rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-2.5">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-0.5">
-              Outreach &amp; Protocol Note
-            </div>
-            <p id="sample-outreach-note" class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed"></p>
-            <p class="mt-1.5 pt-1.5 border-t border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
-              Obsidian v0.1.3 is live on GitHub and installable via BRAT (<span class="font-mono">NetScr1be/PMD-Tools</span>) while awaiting staff review.
-            </p>
-          </div>
+          <p id="sample-summary" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300"></p>
         </div>
       </div>
     </section>
@@ -241,6 +230,18 @@
           <span id="explorer-count" class="text-[11px] font-mono text-slate-400">0</span>
         </div>
 
+        <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-950/30">
+          <input id="open-file-input" type="file" accept=".pmd,.md,.txt,text/plain" class="hidden" />
+          <button
+            id="btn-open-file"
+            type="button"
+            title="Open a .pmd file from your computer"
+            class="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-sm transition cursor-pointer"
+          >
+            Open a File From Your Computer&hellip;
+          </button>
+        </div>
+
         <div class="p-3 border-b border-slate-200/80 dark:border-slate-800/80 space-y-2.5 bg-slate-50/40 dark:bg-slate-950/30">
           <div>
             <label for="sample-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
@@ -269,7 +270,7 @@
       </aside>
 
       <!-- Pane 1: Live PMD Source Editor with Syntax Highlighting -->
-      <section id="pane-editor" class="flex xl:col-span-3 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+      <section id="pane-editor" class="flex xl:col-span-5 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
         <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
@@ -301,7 +302,7 @@
       </section>
 
       <!-- Pane 2: Rendered Preview -->
-      <section id="pane-preview" class="hidden xl:flex xl:col-span-4 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+      <section id="pane-preview" class="hidden xl:flex xl:col-span-5 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
         <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -322,7 +323,7 @@
       </section>
 
       <!-- Pane 3: Round-Trip Inspector -->
-      <section id="pane-roundtrip" class="hidden xl:flex xl:col-span-3 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
+      <section id="pane-roundtrip" class="hidden xl:col-span-10 flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden min-h-[420px] xl:min-h-[620px]">
         <div class="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -330,9 +331,14 @@
               Round-Trip Inspector
             </h3>
           </div>
-          <span id="rt-status" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            Ready
-          </span>
+          <div class="flex items-center gap-2">
+            <span id="rt-status" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+              Ready
+            </span>
+            <button id="btn-back-to-workspace" type="button" title="Go back to editing" class="hidden xl:inline-flex px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer">
+              &larr; Back to Workspace
+            </button>
+          </div>
         </div>
 
         <div class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-950/30">
@@ -406,6 +412,7 @@
 
       const CATEGORIES = [
         { id: "all", label: "All Samples" },
+        { id: "your-files", label: "Your Files" },
         { id: "plain-vs-shareable", label: "Plain-Text vs. Shareable" },
         { id: "layout-sections", label: "Fixed Layout & Sections" },
         { id: "tables-forms-comments", label: "Tables, Formulas, Comments & Forms" },
@@ -539,7 +546,8 @@ Vault notes and structured blocks stay readable as plain text on disk.
         formValues: {},
         formulaOverrides: {},
         mobilePane: "editor",
-        rtTab: "diff"
+        rtTab: "diff",
+        desktopView: "workspace"
       };
 
       const els = {
@@ -551,7 +559,6 @@ Vault notes and structured blocks stay readable as plain text on disk.
         sampleTitle: document.getElementById("sample-title"),
         sampleDirtyBadge: document.getElementById("sample-dirty-badge"),
         sampleSummary: document.getElementById("sample-summary"),
-        sampleOutreachNote: document.getElementById("sample-outreach-note"),
         paneExplorer: document.getElementById("pane-explorer"),
         paneEditor: document.getElementById("pane-editor"),
         panePreview: document.getElementById("pane-preview"),
@@ -577,6 +584,9 @@ Vault notes and structured blocks stay readable as plain text on disk.
         rtCanonicalOutput: document.getElementById("rt-canonical-output"),
         rtAstList: document.getElementById("rt-ast-list"),
         btnRoundtrip: document.getElementById("btn-roundtrip"),
+        btnBackToWorkspace: document.getElementById("btn-back-to-workspace"),
+        btnOpenFile: document.getElementById("btn-open-file"),
+        openFileInput: document.getElementById("open-file-input"),
         btnResetSample: document.getElementById("btn-reset-sample"),
         btnCopyPmd: document.getElementById("btn-copy-pmd"),
         btnDownloadPmd: document.getElementById("btn-download-pmd"),
@@ -907,6 +917,19 @@ Vault notes and structured blocks stay readable as plain text on disk.
             continue;
           }
 
+          // Stopgap, not a real implementation of container-directive semantics:
+          // this standalone renderer has no block-level understanding of PMD's
+          // ::: name {attrs} / :: name {attrs} / closing ::: directive syntax
+          // (that only exists in @pmd-tools/core, which isn't bound here yet --
+          // see getCoreBinding()). Without this, those lines fall through to the
+          // plain-paragraph case below and render as literal visible text. This
+          // only hides the marker lines so they're not shown raw; it does not
+          // give sections/forms/comments their own rendered boundaries or roles.
+          if (/^:{2,}\s+[a-z][a-z0-9-]*(\s+\{[^}]*\})?\s*$/.test(trimmed) || /^:{3,}\s*$/.test(trimmed)) {
+            i++;
+            continue;
+          }
+
           if (trimmed.startsWith("### ")) {
             chunks.push(`<h4 class="text-sm font-semibold text-slate-900 dark:text-white mt-3 mb-1">${renderInlineMarkdown(trimmed.slice(4))}</h4>`);
             i++;
@@ -1019,7 +1042,9 @@ Vault notes and structured blocks stay readable as plain text on disk.
             !lines[i].trim().startsWith("> ") &&
             !lines[i].trim().startsWith("|") &&
             !/^[-*]\s+/.test(lines[i].trim()) &&
-            !/^\d+\.\s+/.test(lines[i].trim())
+            !/^\d+\.\s+/.test(lines[i].trim()) &&
+            !/^:{2,}\s+[a-z][a-z0-9-]*(\s+\{[^}]*\})?\s*$/.test(lines[i].trim()) &&
+            !/^:{3,}\s*$/.test(lines[i].trim())
           ) {
             paraLines.push(lines[i].trim());
             i++;
@@ -1473,7 +1498,6 @@ Vault notes and structured blocks stay readable as plain text on disk.
         if (els.sampleCategoryBadge) els.sampleCategoryBadge.textContent = getCategoryLabel(sample.category);
         if (els.sampleTitle) els.sampleTitle.textContent = sample.title;
         if (els.sampleSummary) els.sampleSummary.textContent = sample.summary;
-        if (els.sampleOutreachNote) els.sampleOutreachNote.textContent = sample.outreachNote;
 
         const isDirty = currentText !== sample.source;
         if (els.sampleDirtyBadge) els.sampleDirtyBadge.classList.toggle("hidden", !isDirty);
@@ -1543,6 +1567,24 @@ Vault notes and structured blocks stay readable as plain text on disk.
         });
       }
 
+      /**
+       * Desktop-only (xl+) view toggle, independent of the mobile pane switcher
+       * above: "workspace" shows Explorer + Editor + Preview side by side (the
+       * everyday load/edit/export flow); "diagnostics" replaces Editor + Preview
+       * with the Round-Trip Inspector, full width, so it's not cluttering the
+       * default view. Uses xl:-prefixed classes so it never conflicts with the
+       * plain hidden/flex classes applyMobilePaneVisibility() controls below xl.
+       */
+      function applyDesktopView() {
+        const inDiagnostics = state.desktopView === "diagnostics";
+        if (els.paneEditor) els.paneEditor.classList.toggle("xl:hidden", inDiagnostics);
+        if (els.panePreview) els.panePreview.classList.toggle("xl:hidden", inDiagnostics);
+        if (els.paneRoundtrip) {
+          els.paneRoundtrip.classList.toggle("xl:hidden", !inDiagnostics);
+          els.paneRoundtrip.classList.toggle("xl:flex", inDiagnostics);
+        }
+      }
+
       function applyRoundTripSubtab() {
         const panels = {
           diff: document.getElementById("rt-panel-diff"),
@@ -1588,10 +1630,59 @@ Vault notes and structured blocks stay readable as plain text on disk.
             syncWorkspaceFromState();
             state.rtTab = "diff";
             applyRoundTripSubtab();
+            state.desktopView = "diagnostics";
+            applyDesktopView();
             showBanner(
               `Round-trip completed (${report.fidelityPct.toFixed(1)}% fidelity, ${report.parsed.allBlocks.length} blocks).`,
               report.isLossless ? "info" : "warn"
             );
+          });
+        }
+
+        if (els.btnOpenFile && els.openFileInput) {
+          els.btnOpenFile.addEventListener("click", () => {
+            els.openFileInput.click();
+          });
+          els.openFileInput.addEventListener("change", () => {
+            const file = els.openFileInput.files && els.openFileInput.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              const text = String(reader.result || "");
+              const existingIdx = SAMPLES.findIndex((s) => s.id === "local-file");
+              const openedSample = {
+                id: "local-file",
+                category: "your-files",
+                chipLabel: "Opened",
+                title: file.name,
+                summary: `Opened from your computer (${file.name}).`,
+                source: text
+              };
+              if (existingIdx >= 0) {
+                SAMPLES[existingIdx] = openedSample;
+              } else {
+                SAMPLES.push(openedSample);
+              }
+              delete state.sourceBySampleId["local-file"];
+              state.activeCategory = "your-files";
+              state.activeSampleId = "local-file";
+              renderCategoryTabs();
+              renderSwitcherControls();
+              syncWorkspaceFromState();
+              showBanner(`Opened "${file.name}" from your computer.`, "info");
+            };
+            reader.onerror = () => {
+              showBanner(`Could not read "${file.name}".`, "warn");
+            };
+            reader.readAsText(file);
+            els.openFileInput.value = "";
+          });
+        }
+
+        if (els.btnBackToWorkspace) {
+          els.btnBackToWorkspace.addEventListener("click", () => {
+            state.desktopView = "workspace";
+            applyDesktopView();
           });
         }
 
@@ -1695,6 +1786,7 @@ Vault notes and structured blocks stay readable as plain text on disk.
       bindEvents();
       syncWorkspaceFromState();
       applyRoundTripSubtab();
+      applyDesktopView();
     })();
   </script>
 </body>
