@@ -406,6 +406,1355 @@
     </main>
   </div>
 
+  <!-- @pmd-tools/core, bundled for the browser (esbuild --format=iife --global-name=PmdCore). -->
+  <!-- Exposes window.PmdCore.renderPmdBodyToHtml, used below for real PMD container-directive rendering. -->
+  <script>
+"use strict";
+var PmdCore = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // packages/core/src/index.ts
+  var index_exports = {};
+  __export(index_exports, {
+    NoOpAuthProvider: () => NoOpAuthProvider,
+    PMD_SECTION_ORDER: () => PMD_SECTION_ORDER,
+    Result: () => Result,
+    buildShadowPreviewContent: () => buildShadowPreviewContent,
+    createAlphaAuthSlot: () => createAlphaAuthSlot,
+    createLogger: () => createLogger,
+    decodeBase64Strict: () => decodeBase64Strict,
+    encodeBase64: () => encodeBase64,
+    escapeHtml: () => escapeHtml,
+    extractFontFaceDescriptors: () => extractFontFaceDescriptors,
+    formatOperationalTimestamp: () => formatOperationalTimestamp,
+    parseDocument: () => parseDocument,
+    preparePreviewStylesheet: () => preparePreviewStylesheet,
+    renderPmdBodyToHtml: () => renderPmdBodyToHtml,
+    resolveAssets: () => resolveAssets,
+    sanitizeHtmlFragment: () => sanitizeHtmlFragment,
+    serializeDocument: () => serializeDocument,
+    updateBodySection: () => updateBodySection,
+    updateMetaSection: () => updateMetaSection
+  });
+
+  // packages/core/src/ast/types.ts
+  var PMD_SECTION_ORDER = {
+    meta: 0,
+    body: 1,
+    style: 2,
+    asset: 3,
+    layout: 4,
+    form: 5,
+    comments: 6,
+    signature: 7
+  };
+  var Result = {
+    Ok(value) {
+      return { ok: true, value };
+    },
+    Err(error) {
+      return { ok: false, error };
+    }
+  };
+
+  // packages/core/src/assets/resolver.ts
+  var BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var BASE64_LOOKUP = new Uint8Array(128).fill(255);
+  for (let i = 0; i < BASE64_ALPHABET.length; i += 1) {
+    BASE64_LOOKUP[BASE64_ALPHABET.charCodeAt(i)] = i;
+  }
+  function decodeBase64Strict(rawPayload) {
+    const cleaned = rawPayload.replaceAll("\n", "");
+    if (cleaned.length === 0) {
+      return Result.Ok(new Uint8Array(0));
+    }
+    if (cleaned.length % 4 !== 0) {
+      return Result.Err({
+        code: "BAD_BASE64",
+        message: "Base64 asset payload length must be a multiple of 4 after stripping newlines."
+      });
+    }
+    let padding = 0;
+    if (cleaned.endsWith("==")) {
+      padding = 2;
+    } else if (cleaned.endsWith("=")) {
+      padding = 1;
+    }
+    const outputLength = cleaned.length / 4 * 3 - padding;
+    const bytes = new Uint8Array(outputLength);
+    let outIndex = 0;
+    for (let i = 0; i < cleaned.length; i += 4) {
+      const c0 = cleaned.charCodeAt(i);
+      const c1 = cleaned.charCodeAt(i + 1);
+      const c2 = cleaned.charCodeAt(i + 2);
+      const c3 = cleaned.charCodeAt(i + 3);
+      const isLastQuartet = i + 4 === cleaned.length;
+      if (c0 >= 128 || c1 >= 128) {
+        return Result.Err({ code: "BAD_BASE64", message: "Invalid Base64 character in asset payload." });
+      }
+      const v0 = BASE64_LOOKUP[c0] ?? 255;
+      const v1 = BASE64_LOOKUP[c1] ?? 255;
+      if (v0 === 255 || v1 === 255) {
+        return Result.Err({ code: "BAD_BASE64", message: "Invalid Base64 character in asset payload." });
+      }
+      const eq2 = c2 === 61;
+      const eq3 = c3 === 61;
+      if ((eq2 || eq3) && !isLastQuartet) {
+        return Result.Err({ code: "BAD_BASE64", message: 'Unexpected "=" padding before end of Base64 payload.' });
+      }
+      if (eq2 && !eq3) {
+        return Result.Err({ code: "BAD_BASE64", message: "Invalid Base64 padding sequence." });
+      }
+      const v2 = eq2 ? 0 : c2 < 128 ? BASE64_LOOKUP[c2] ?? 255 : 255;
+      const v3 = eq3 ? 0 : c3 < 128 ? BASE64_LOOKUP[c3] ?? 255 : 255;
+      if (v2 === 255 || v3 === 255) {
+        return Result.Err({ code: "BAD_BASE64", message: "Invalid Base64 character in asset payload." });
+      }
+      const triple = v0 << 18 | v1 << 12 | v2 << 6 | v3;
+      bytes[outIndex++] = triple >> 16 & 255;
+      if (!eq2 && outIndex < outputLength) {
+        bytes[outIndex++] = triple >> 8 & 255;
+      }
+      if (!eq3 && outIndex < outputLength) {
+        bytes[outIndex++] = triple & 255;
+      }
+    }
+    return Result.Ok(bytes);
+  }
+  function encodeBase64(bytes) {
+    let result = "";
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b0 = bytes[i] ?? 0;
+      const b1 = bytes[i + 1];
+      const b2 = bytes[i + 2];
+      const triple = b0 << 16 | (b1 ?? 0) << 8 | (b2 ?? 0);
+      result += BASE64_ALPHABET[triple >> 18 & 63];
+      result += BASE64_ALPHABET[triple >> 12 & 63];
+      result += b1 === void 0 ? "=" : BASE64_ALPHABET[triple >> 6 & 63];
+      result += b2 === void 0 ? "=" : BASE64_ALPHABET[triple & 63];
+    }
+    return result;
+  }
+  function resolveAssets(document) {
+    const map = /* @__PURE__ */ new Map();
+    const encoder = new TextEncoder();
+    for (const section of document.sections) {
+      if (section.kind !== "asset" || !section.assetHeader) {
+        continue;
+      }
+      const { id, mediaType, encoding } = section.assetHeader;
+      const newlineIdx = section.rawSlice.indexOf("\n");
+      const rawPayload = newlineIdx === -1 ? "" : section.rawSlice.slice(newlineIdx + 1);
+      const trimmedPayload = rawPayload.endsWith("\n") ? rawPayload.slice(0, -1) : rawPayload;
+      if (encoding === "utf8") {
+        const bytes = encoder.encode(trimmedPayload);
+        const b64 = encodeBase64(bytes);
+        map.set(id, {
+          id,
+          mediaType,
+          encoding,
+          bytes,
+          textContent: trimmedPayload,
+          dataUrl: `data:${mediaType};base64,${b64}`
+        });
+      } else {
+        const decoded = decodeBase64Strict(trimmedPayload);
+        if (!decoded.ok) {
+          return decoded;
+        }
+        const compactB64 = trimmedPayload.replaceAll("\n", "");
+        map.set(id, {
+          id,
+          mediaType,
+          encoding,
+          bytes: decoded.value,
+          dataUrl: `data:${mediaType};base64,${compactB64}`
+        });
+      }
+    }
+    return Result.Ok(map);
+  }
+  function extractFontFaceDescriptors(styleCss, assets) {
+    const descriptors = [];
+    const faceRegex = /@font-face\s*\{([^}]*)\}/gi;
+    let match;
+    while ((match = faceRegex.exec(styleCss)) !== null) {
+      const block = match[1] ?? "";
+      const familyMatch = /font-family\s*:\s*["']([^"']+)["']/i.exec(block);
+      const srcMatch = /src\s*:\s*url\(\s*["']?asset:([a-z0-9][a-z0-9._-]*)["']?\s*\)/i.exec(block);
+      if (!familyMatch || !srcMatch) {
+        continue;
+      }
+      const assetId = srcMatch[1] ?? "";
+      const asset = assets.get(assetId);
+      if (!asset || !asset.mediaType.startsWith("font/")) {
+        continue;
+      }
+      const weightMatch = /font-weight\s*:\s*([a-z0-9]+)/i.exec(block);
+      const styleMatch = /font-style\s*:\s*([a-z]+)/i.exec(block);
+      descriptors.push({
+        assetId,
+        family: familyMatch[1] ?? "",
+        weight: weightMatch?.[1] ?? "400",
+        style: styleMatch?.[1] ?? "normal",
+        sourceCssUrl: `url("${asset.dataUrl}")`
+      });
+    }
+    return descriptors;
+  }
+
+  // packages/core/src/parser/parse.ts
+  var MAGIC_HEADER_RE = /^%PMD-(\d+)\.(\d+)$/;
+  var META_KEY_RE = /^[a-z][a-z0-9-]*$/;
+  var ASSET_ID_RE = /^[a-z0-9][a-z0-9._-]*$/;
+  var MEDIA_TYPE_RE = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i;
+  var LANG_TAG_RE = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{1,8})*$/;
+  var DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(Z|[+-]\d{2}:\d{2}))?$/;
+  var SINGLETON_META_KEYS = /* @__PURE__ */ new Set(["title", "date", "lang", "subject"]);
+  var OPAQUE_ALPHA_KINDS = /* @__PURE__ */ new Set(["layout", "form", "comments", "signature"]);
+  function isValidPmdDate(value) {
+    const match = DATE_RE.exec(value);
+    if (!match) {
+      return false;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+      return false;
+    }
+    const probe = new Date(Date.UTC(year, month - 1, day));
+    if (probe.getUTCFullYear() !== year || probe.getUTCMonth() !== month - 1 || probe.getUTCDate() !== day) {
+      return false;
+    }
+    if (match[4] !== void 0) {
+      const hour = Number(match[4]);
+      const minute = Number(match[5]);
+      const second = Number(match[6]);
+      if (hour > 23 || minute > 59 || second > 59) {
+        return false;
+      }
+      const tz = match[7];
+      if (tz && tz !== "Z") {
+        const [tzH, tzM] = tz.slice(1).split(":").map(Number);
+        if (tzH === void 0 || tzM === void 0 || tzH > 23 || tzM > 59) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  function scanLines(text) {
+    const lines = [];
+    let start = 0;
+    let lineNumber = 1;
+    while (start < text.length) {
+      const nl = text.indexOf("\n", start);
+      if (nl === -1) {
+        lines.push({
+          lineNumber,
+          text: text.slice(start),
+          startOffset: start,
+          endOffsetWithNewline: text.length
+        });
+        break;
+      }
+      lines.push({
+        lineNumber,
+        text: text.slice(start, nl),
+        startOffset: start,
+        endOffsetWithNewline: nl + 1
+      });
+      start = nl + 1;
+      lineNumber += 1;
+    }
+    return lines;
+  }
+  function parseMetaLines(bodyText, startLineNumber) {
+    const entries = [];
+    const record = {};
+    const singletonSeen = /* @__PURE__ */ new Set();
+    if (bodyText.length === 0) {
+      return Result.Ok({ entries, record });
+    }
+    const rawLines = bodyText.endsWith("\n") ? bodyText.slice(0, -1).split("\n") : bodyText.split("\n");
+    for (let idx = 0; idx < rawLines.length; idx += 1) {
+      const line = rawLines[idx] ?? "";
+      const lineNo = startLineNumber + idx;
+      const colon = line.indexOf(":");
+      if (colon === -1) {
+        return Result.Err({
+          code: "BAD_META",
+          message: 'Meta entry must be formatted as "key: value".',
+          line: lineNo
+        });
+      }
+      const key = line.slice(0, colon);
+      const value = line.slice(colon + 1).trim();
+      if (!META_KEY_RE.test(key) || value.length === 0) {
+        return Result.Err({
+          code: "BAD_META",
+          message: `Invalid meta entry key or empty value for "${key}".`,
+          line: lineNo
+        });
+      }
+      if (SINGLETON_META_KEYS.has(key)) {
+        if (singletonSeen.has(key)) {
+          return Result.Err({
+            code: "BAD_META",
+            message: `Meta key "${key}" may appear at most once.`,
+            line: lineNo
+          });
+        }
+        singletonSeen.add(key);
+      }
+      if (key === "date" && !isValidPmdDate(value)) {
+        return Result.Err({
+          code: "BAD_META",
+          message: `Invalid PMD date value "${value}".`,
+          line: lineNo
+        });
+      }
+      if (key === "lang" && !LANG_TAG_RE.test(value)) {
+        return Result.Err({
+          code: "BAD_META",
+          message: `Invalid PMD language tag "${value}".`,
+          line: lineNo
+        });
+      }
+      entries.push({ key, value });
+      record[key] = value;
+    }
+    return Result.Ok({ entries, record });
+  }
+  function parseSectionHeader(headerLine, lineNumber) {
+    const afterPrefix = headerLine.slice("%PMD:".length);
+    const firstSpace = afterPrefix.indexOf(" ");
+    const keyword = firstSpace === -1 ? afterPrefix : afterPrefix.slice(0, firstSpace);
+    const rest = firstSpace === -1 ? "" : afterPrefix.slice(firstSpace + 1);
+    if (keyword === "asset") {
+      const parts = rest.split(" ");
+      if (parts.length !== 3) {
+        return Result.Err({
+          code: "BAD_ASSET_HEADER",
+          message: 'Asset section header must be "%PMD:asset <id> <media-type> <encoding>".',
+          line: lineNumber
+        });
+      }
+      const [id = "", mediaType = "", encoding = ""] = parts;
+      if (!ASSET_ID_RE.test(id) || !MEDIA_TYPE_RE.test(mediaType) || encoding !== "utf8" && encoding !== "base64") {
+        return Result.Err({
+          code: "BAD_ASSET_HEADER",
+          message: `Malformed asset header attributes for "${id}".`,
+          line: lineNumber
+        });
+      }
+      return Result.Ok({
+        kind: "asset",
+        qualifier: rest,
+        assetHeader: { id, mediaType, encoding }
+      });
+    }
+    if (keyword === "signature") {
+      return Result.Ok({
+        kind: "signature",
+        qualifier: rest.length > 0 ? rest : void 0
+      });
+    }
+    if (keyword === "meta" || keyword === "body" || keyword === "style" || keyword === "layout" || keyword === "form" || keyword === "comments") {
+      if (rest.length > 0) {
+        return Result.Err({
+          code: "MALFORMED_SECTION_HEADER",
+          message: `Section "%PMD:${keyword}" does not accept header arguments.`,
+          line: lineNumber
+        });
+      }
+      return Result.Ok({ kind: keyword });
+    }
+    return Result.Err({
+      code: "MALFORMED_SECTION_HEADER",
+      message: `Unknown PMD section marker "${headerLine}".`,
+      line: lineNumber
+    });
+  }
+  function decodeInput(input) {
+    let text;
+    if (typeof input === "string") {
+      text = input;
+    } else {
+      if (input.length >= 3 && input[0] === 239 && input[1] === 187 && input[2] === 191) {
+        return Result.Err({
+          code: "BOM_DETECTED",
+          message: "UTF-8 byte order mark (BOM) is prohibited in PMD files.",
+          line: 1
+        });
+      }
+      try {
+        text = new TextDecoder("utf-8", { fatal: true }).decode(input);
+      } catch {
+        return Result.Err({
+          code: "INVALID_ENCODING",
+          message: "Input bytes are not valid UTF-8."
+        });
+      }
+    }
+    if (text.startsWith("\uFEFF")) {
+      return Result.Err({
+        code: "BOM_DETECTED",
+        message: "UTF-8 byte order mark (BOM) is prohibited in PMD files.",
+        line: 1
+      });
+    }
+    const crIndex = text.indexOf("\r");
+    if (crIndex !== -1) {
+      const line = text.slice(0, crIndex).split("\n").length;
+      return Result.Err({
+        code: "CARRIAGE_RETURN_DETECTED",
+        message: "Carriage return (CR) characters are forbidden in PMD 0.1 containers.",
+        line
+      });
+    }
+    return Result.Ok(text);
+  }
+  function parseDocument(input) {
+    const decoded = decodeInput(input);
+    if (!decoded.ok) {
+      return decoded;
+    }
+    const text = decoded.value;
+    const lines = scanLines(text);
+    const firstLine = lines[0];
+    if (!firstLine) {
+      return Result.Err({
+        code: "MISSING_MAGIC_HEADER",
+        message: 'Empty file: expected "%PMD-0.1" on line 1.',
+        line: 1
+      });
+    }
+    const magicMatch = MAGIC_HEADER_RE.exec(firstLine.text);
+    if (!magicMatch) {
+      return Result.Err({
+        code: "MISSING_MAGIC_HEADER",
+        message: 'Line 1 must be "%PMD-0.1".',
+        line: 1
+      });
+    }
+    const version = `${magicMatch[1]}.${magicMatch[2]}`;
+    if (version !== "0.1") {
+      return Result.Err({
+        code: "UNSUPPORTED_VERSION",
+        message: `Unsupported PMD format version "${version}"; only 0.1 is supported.`,
+        line: 1
+      });
+    }
+    const markerIndices = [];
+    let endLineIdx = -1;
+    for (let i = 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line || !line.text.startsWith("%PMD:")) {
+        continue;
+      }
+      if (line.text === "%PMD:end") {
+        endLineIdx = i;
+        break;
+      }
+      markerIndices.push(i);
+    }
+    if (endLineIdx === -1) {
+      return Result.Err({
+        code: "MISSING_END_MARKER",
+        message: 'Missing required "%PMD:end" closing marker.'
+      });
+    }
+    const endLineObj = lines[endLineIdx];
+    if (endLineIdx < lines.length - 1) {
+      return Result.Err({
+        code: "CONTENT_AFTER_END",
+        message: 'No content may appear after "%PMD:end".',
+        line: endLineObj.lineNumber + 1
+      });
+    }
+    if (markerIndices.length === 0 || markerIndices[0] !== 1) {
+      return Result.Err({
+        code: "MALFORMED_SECTION_HEADER",
+        message: 'Expected "%PMD:meta" immediately after "%PMD-0.1".',
+        line: 2
+      });
+    }
+    const sections = [];
+    const seenKinds = /* @__PURE__ */ new Set();
+    const seenAssetIds = /* @__PURE__ */ new Set();
+    let lastOrder = -1;
+    for (let idx = 0; idx < markerIndices.length; idx += 1) {
+      const startIdx = markerIndices[idx];
+      const nextIdx = idx + 1 < markerIndices.length ? markerIndices[idx + 1] : endLineIdx;
+      const headerLineObj = lines[startIdx];
+      const nextLineObj = lines[nextIdx];
+      const parsedHeader = parseSectionHeader(headerLineObj.text, headerLineObj.lineNumber);
+      if (!parsedHeader.ok) {
+        return parsedHeader;
+      }
+      const { kind, qualifier, assetHeader } = parsedHeader.value;
+      const order = PMD_SECTION_ORDER[kind];
+      if (order < lastOrder) {
+        return Result.Err({
+          code: "INVALID_SECTION_ORDER",
+          message: `Section "%PMD:${kind}" is out of canonical PMD 0.1 order.`,
+          line: headerLineObj.lineNumber
+        });
+      }
+      if (kind !== "asset" && seenKinds.has(kind)) {
+        return Result.Err({
+          code: "DUPLICATE_SECTION",
+          message: `Section "%PMD:${kind}" may appear at most once.`,
+          line: headerLineObj.lineNumber
+        });
+      }
+      seenKinds.add(kind);
+      lastOrder = order;
+      const rawSlice = text.slice(headerLineObj.startOffset, nextLineObj.startOffset);
+      const payloadStart = headerLineObj.endOffsetWithNewline;
+      const payloadText = text.slice(payloadStart, nextLineObj.startOffset);
+      let parsedData = null;
+      let metaEntries;
+      if (kind === "meta") {
+        const metaRes = parseMetaLines(payloadText, headerLineObj.lineNumber + 1);
+        if (!metaRes.ok) {
+          return metaRes;
+        }
+        metaEntries = metaRes.value.entries;
+        parsedData = metaRes.value.record;
+      } else if (kind === "body" || kind === "style") {
+        parsedData = payloadText;
+      } else if (kind === "asset" && assetHeader) {
+        if (seenAssetIds.has(assetHeader.id)) {
+          return Result.Err({
+            code: "DUPLICATE_ASSET_ID",
+            message: `Duplicate asset id "${assetHeader.id}".`,
+            line: headerLineObj.lineNumber
+          });
+        }
+        seenAssetIds.add(assetHeader.id);
+        if (assetHeader.encoding === "base64") {
+          const trimmed = payloadText.endsWith("\n") ? payloadText.slice(0, -1) : payloadText;
+          const b64Res = decodeBase64Strict(trimmed);
+          if (!b64Res.ok) {
+            return Result.Err({
+              ...b64Res.error,
+              line: headerLineObj.lineNumber + 1
+            });
+          }
+        }
+      }
+      sections.push({
+        kind,
+        qualifier,
+        rawSlice,
+        parsedData,
+        metaEntries,
+        assetHeader,
+        isDirty: false,
+        isOpaqueAlpha: OPAQUE_ALPHA_KINDS.has(kind)
+      });
+    }
+    if (!seenKinds.has("meta")) {
+      return Result.Err({
+        code: "MISSING_REQUIRED_SECTION",
+        message: 'Missing required "%PMD:meta" section.'
+      });
+    }
+    if (!seenKinds.has("body")) {
+      return Result.Err({
+        code: "MISSING_REQUIRED_SECTION",
+        message: 'Missing required "%PMD:body" section.'
+      });
+    }
+    return Result.Ok({
+      formatVersion: version,
+      magicLine: firstLine.text,
+      sections,
+      endLine: endLineObj.text,
+      hasTrailingNewline: text.endsWith("\n")
+    });
+  }
+
+  // packages/core/src/serializer/write.ts
+  var META_KEY_RE2 = /^[a-z][a-z0-9-]*$/;
+  function hasUnescapedSectionMarker(content) {
+    const lines = content.split("\n");
+    return lines.some((line) => line.startsWith("%PMD:"));
+  }
+  function formatMetaSection(entries) {
+    const lines = ["%PMD:meta"];
+    for (const entry of entries) {
+      const trimmedValue = entry.value.trim();
+      if (!META_KEY_RE2.test(entry.key) || trimmedValue.length === 0 || trimmedValue.includes("\n") || trimmedValue.includes("\r")) {
+        return Result.Err({
+          code: "BAD_META",
+          message: `Invalid meta entry for key "${entry.key}".`
+        });
+      }
+      lines.push(`${entry.key}: ${trimmedValue}`);
+    }
+    return Result.Ok(`${lines.join("\n")}
+`);
+  }
+  function updateBodySection(document, nextBody) {
+    if (nextBody.includes("\r")) {
+      return Result.Err({
+        code: "CARRIAGE_RETURN_DETECTED",
+        message: "Body text must use LF line endings only (no CR characters)."
+      });
+    }
+    if (hasUnescapedSectionMarker(nextBody)) {
+      return Result.Err({
+        code: "UNESCAPED_MARKER_IN_CONTENT",
+        message: 'Content lines starting with "%PMD:" must be escaped as "\\%PMD:".'
+      });
+    }
+    const normalizedBody = nextBody.length === 0 || nextBody.endsWith("\n") ? nextBody : `${nextBody}
+`;
+    const nextRawSlice = `%PMD:body
+${normalizedBody}`;
+    const hasLayout = document.sections.some((sec) => sec.kind === "layout");
+    const warnings = hasLayout ? ["STALE_LAYOUT_UNRECOMPUTED"] : [];
+    const nextSections = document.sections.map((section) => {
+      if (section.kind !== "body") {
+        return section;
+      }
+      return {
+        ...section,
+        rawSlice: nextRawSlice,
+        parsedData: normalizedBody,
+        isDirty: true
+      };
+    });
+    return Result.Ok({
+      document: {
+        ...document,
+        sections: nextSections
+      },
+      warnings
+    });
+  }
+  function updateMetaSection(document, entries) {
+    const formatted = formatMetaSection(entries);
+    if (!formatted.ok) {
+      return formatted;
+    }
+    const record = {};
+    for (const entry of entries) {
+      record[entry.key] = entry.value.trim();
+    }
+    const hasLayout = document.sections.some((sec) => sec.kind === "layout");
+    const warnings = hasLayout ? ["STALE_LAYOUT_UNRECOMPUTED"] : [];
+    const nextSections = document.sections.map((section) => {
+      if (section.kind !== "meta") {
+        return section;
+      }
+      return {
+        ...section,
+        rawSlice: formatted.value,
+        parsedData: record,
+        metaEntries: [...entries],
+        isDirty: true
+      };
+    });
+    return Result.Ok({
+      document: {
+        ...document,
+        sections: nextSections
+      },
+      warnings
+    });
+  }
+  async function serializeDocument(document, signer) {
+    const chunks = [`${document.magicLine}
+`];
+    for (const section of document.sections) {
+      if (!section.isDirty) {
+        chunks.push(section.rawSlice);
+        continue;
+      }
+      if (section.kind === "meta" && section.metaEntries) {
+        const formatted = formatMetaSection(section.metaEntries);
+        if (!formatted.ok) {
+          return formatted;
+        }
+        chunks.push(formatted.value);
+      } else if (section.kind === "body" && typeof section.parsedData === "string") {
+        if (section.parsedData.includes("\r")) {
+          return Result.Err({
+            code: "CARRIAGE_RETURN_DETECTED",
+            message: "Dirty body contains forbidden CR characters."
+          });
+        }
+        if (hasUnescapedSectionMarker(section.parsedData)) {
+          return Result.Err({
+            code: "UNESCAPED_MARKER_IN_CONTENT",
+            message: 'Dirty body contains unescaped "%PMD:" line.'
+          });
+        }
+        const normalized = section.parsedData.length === 0 || section.parsedData.endsWith("\n") ? section.parsedData : `${section.parsedData}
+`;
+        chunks.push(`%PMD:body
+${normalized}`);
+      } else {
+        chunks.push(section.rawSlice);
+      }
+    }
+    if (signer) {
+      const preEndPayload = chunks.join("");
+      const signatureBlock = await signer.sign(document, preEndPayload);
+      if (signatureBlock !== null && signatureBlock.length > 0) {
+        const normalizedSig = signatureBlock.endsWith("\n") ? signatureBlock : `${signatureBlock}
+`;
+        chunks.push(normalizedSig);
+      }
+    }
+    chunks.push(document.hasTrailingNewline ? `${document.endLine}
+` : document.endLine);
+    return Result.Ok(chunks.join(""));
+  }
+
+  // packages/core/src/hooks/auth.ts
+  var NoOpAuthProvider = class {
+    id = "noop-alpha-local";
+    async getIdentity() {
+      return {
+        authenticated: false,
+        mode: "alpha-local"
+      };
+    }
+  };
+  function createAlphaAuthSlot(documentSigner) {
+    return {
+      identityProvider: new NoOpAuthProvider(),
+      documentSigner
+    };
+  }
+
+  // packages/core/src/logging/logger.ts
+  var DEFAULT_VERSION = "v0.1.0-alpha";
+  var MAX_RING_ENTRIES = 250;
+  function formatOperationalTimestamp(date = /* @__PURE__ */ new Date()) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const year = date.getUTCFullYear();
+    const month = pad(date.getUTCMonth() + 1);
+    const day = pad(date.getUTCDate());
+    const hours = pad(date.getUTCHours());
+    const minutes = pad(date.getUTCMinutes());
+    const seconds = pad(date.getUTCSeconds());
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds} UTC`;
+  }
+  function createLogger(component, version = DEFAULT_VERSION, emitToConsole = true) {
+    const entries = [];
+    const log = (level, message) => {
+      const timestamp = formatOperationalTimestamp();
+      const formatted = `${timestamp} [${level}] ${component} ${version}: ${message}`;
+      const entry = {
+        timestamp,
+        level,
+        component,
+        version,
+        message,
+        formatted
+      };
+      entries.push(entry);
+      if (entries.length > MAX_RING_ENTRIES) {
+        entries.shift();
+      }
+      if (emitToConsole && typeof console !== "undefined") {
+        if (level === "ERROR" || level === "FATAL") {
+          console.error(formatted);
+        } else if (level === "WARN") {
+          console.warn(formatted);
+        } else {
+          console.debug(formatted);
+        }
+      }
+      return entry;
+    };
+    return {
+      log,
+      debug: (message) => log("DEBUG", message),
+      info: (message) => log("INFO", message),
+      warn: (message) => log("WARN", message),
+      error: (message) => log("ERROR", message),
+      getEntries: () => [...entries],
+      clear: () => {
+        entries.length = 0;
+      }
+    };
+  }
+
+  // packages/core/src/render/markdown.ts
+  var SAFE_ELEMENT_NAME_RE = /^[a-z][a-z0-9-]*$/;
+  var UNSAFE_DIRECTIVE_TAG_NAMES = ["script", "iframe", "object", "embed", "table"];
+  var DANGEROUS_TAG_RE = /<\/?(?:script|iframe|object|embed)\b[^>]*>/gi;
+  var DANGEROUS_PAIRED_TAG_RE = /<(script|iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+  var EVENT_ATTR_RE = /\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
+  function escapeHtml(text) {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  }
+  function sanitizeHtmlFragment(html) {
+    let current = html;
+    let previous = "";
+    while (current !== previous) {
+      previous = current;
+      current = current.replace(DANGEROUS_PAIRED_TAG_RE, "").replace(DANGEROUS_TAG_RE, "").replace(EVENT_ATTR_RE, "");
+    }
+    return current;
+  }
+  function parseAttributes(raw) {
+    let id;
+    const classes = [];
+    const attrs = {};
+    const trimmed = raw.trim();
+    let i = 0;
+    while (i < trimmed.length) {
+      while (i < trimmed.length && /\s/.test(trimmed[i] ?? "")) {
+        i += 1;
+      }
+      if (i >= trimmed.length) {
+        break;
+      }
+      const ch = trimmed[i];
+      if (ch === "#" || ch === ".") {
+        i += 1;
+        let token = "";
+        while (i < trimmed.length && !/\s/.test(trimmed[i])) {
+          token += trimmed[i];
+          i += 1;
+        }
+        if (ch === "#" && token.length > 0 && !id) {
+          id = token;
+        } else if (ch === "." && token.length > 0) {
+          classes.push(token);
+        }
+        continue;
+      }
+      let key = "";
+      while (i < trimmed.length && !/[\s=]/.test(trimmed[i])) {
+        key += trimmed[i];
+        i += 1;
+      }
+      if (trimmed[i] === "=") {
+        i += 1;
+        let val = "";
+        if (trimmed[i] === '"') {
+          i += 1;
+          while (i < trimmed.length && trimmed[i] !== '"') {
+            if (trimmed[i] === "\\" && i + 1 < trimmed.length) {
+              val += trimmed[i + 1];
+              i += 2;
+            } else {
+              val += trimmed[i];
+              i += 1;
+            }
+          }
+          if (trimmed[i] === '"') {
+            i += 1;
+          }
+        } else {
+          while (i < trimmed.length && !/\s/.test(trimmed[i])) {
+            val += trimmed[i];
+            i += 1;
+          }
+        }
+        if (key.length > 0) {
+          attrs[key] = val;
+        }
+      }
+    }
+    return { id, classes, attrs };
+  }
+  function formatHtmlAttrs(parsed) {
+    const parts = [];
+    if (parsed.id && /^[a-zA-Z0-9._-]+$/.test(parsed.id)) {
+      parts.push(`id="${escapeHtml(parsed.id)}"`);
+    }
+    const safeClasses = parsed.classes.filter((cls) => /^[a-zA-Z0-9._-]+$/.test(cls));
+    if (safeClasses.length > 0) {
+      parts.push(`class="${escapeHtml(safeClasses.join(" "))}"`);
+    }
+    if (parsed.attrs["lang"] && /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{1,8})*$/.test(parsed.attrs["lang"])) {
+      parts.push(`lang="${escapeHtml(parsed.attrs["lang"])}"`);
+    }
+    return parts.length > 0 ? ` ${parts.join(" ")}` : "";
+  }
+  function isSafeLinkTarget(target) {
+    if (target.startsWith("#")) {
+      return /^#[a-zA-Z0-9._-]+$/.test(target);
+    }
+    return /^(?:https?:|mailto:)/i.test(target);
+  }
+  function renderInlines(text, assets) {
+    const tokens = [];
+    const stash = (html) => {
+      const idx = tokens.length;
+      tokens.push(html);
+      return `\0TOK${idx}\0`;
+    };
+    let work = text.replace(/(`+)([\s\S]*?)\1/g, (_m, _ticks, code) => {
+      return stash(`<code>${escapeHtml(code)}</code>`);
+    });
+    work = work.replace(/\\\n/g, () => stash("<br />"));
+    work = work.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt, target) => {
+      if (target.startsWith("asset:")) {
+        const assetId = target.slice("asset:".length);
+        const resolved = assets.get(assetId);
+        if (resolved && resolved.mediaType.startsWith("image/")) {
+          return stash(`<img src="${resolved.dataUrl}" alt="${escapeHtml(alt)}" />`);
+        }
+        return stash(`<span class="pmd-missing-asset">[missing asset: ${escapeHtml(assetId)}]</span>`);
+      }
+      return stash(`<span class="pmd-blocked-image">[external image blocked: ${escapeHtml(alt)}]</span>`);
+    });
+    work = work.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label, target) => {
+      const renderedLabel = renderInlines(label, assets);
+      if (isSafeLinkTarget(target)) {
+        return stash(`<a href="${escapeHtml(target)}" rel="noopener noreferrer">${renderedLabel}</a>`);
+      }
+      return stash(`<span class="pmd-link-text">${renderedLabel}</span>`);
+    });
+    work = work.replace(
+      /(^|[^a-zA-Z0-9:]):([a-z][a-z0-9-]*)(?:\[([^\]]*)\])?(?:\{([^}\n]*)\})?/g,
+      (full, prefix, name, content, rawAttrs) => {
+        if (content === void 0 && rawAttrs === void 0) {
+          return full;
+        }
+        const parsedAttrs = rawAttrs ? parseAttributes(rawAttrs) : { classes: [], attrs: {} };
+        if (name === "field" || name === "check" || name === "choice") {
+          const fieldName = parsedAttrs.attrs["name"] ?? "unnamed";
+          const valSuffix = name === "choice" && parsedAttrs.attrs["value"] ? `=${parsedAttrs.attrs["value"]}` : "";
+          return `${prefix}${stash(
+            `<span class="pmd-form-badge" title="Read-only in Alpha">[:${escapeHtml(name)} ${escapeHtml(fieldName)}${escapeHtml(valSuffix)}]</span>`
+          )}`;
+        }
+        if (name === "page") {
+          const targetId = parsedAttrs.attrs["of"] ?? "?";
+          return `${prefix}${stash(
+            `<span class="pmd-page-badge" title="Page reference">[page: ${escapeHtml(targetId)}]</span>`
+          )}`;
+        }
+        const safeTag = SAFE_ELEMENT_NAME_RE.test(name) && !UNSAFE_DIRECTIVE_TAG_NAMES.includes(name) ? name : "span";
+        const inner = content !== void 0 ? renderInlines(content, assets) : "";
+        return `${prefix}${stash(`<${safeTag}${formatHtmlAttrs(parsedAttrs)}>${inner}</${safeTag}>`)}`;
+      }
+    );
+    work = escapeHtml(work);
+    work = work.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+    work = work.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    work = work.replace(/\n/g, " ");
+    return work.replace(/\u0000TOK(\d+)\u0000/g, (_m, idxStr) => tokens[Number(idxStr)] ?? "");
+  }
+  function splitTrailingAttributes(line) {
+    const braceIdx = line.indexOf("{");
+    if (braceIdx === -1 || !line.trimEnd().endsWith("}")) {
+      return { text: line, attrs: { classes: [], attrs: {} } };
+    }
+    const before = line.slice(0, braceIdx);
+    if (before.length > 0 && !before.endsWith(" ")) {
+      return { text: line, attrs: { classes: [], attrs: {} } };
+    }
+    const rawAttrs = line.trimEnd().slice(braceIdx + 1, -1);
+    return {
+      text: before.trimEnd(),
+      attrs: parseAttributes(rawAttrs)
+    };
+  }
+  function splitTableRow(line) {
+    let working = line.trim();
+    let rowAttrs = { classes: [], attrs: {} };
+    const lastPipe = working.lastIndexOf("|");
+    if (lastPipe !== -1 && lastPipe < working.length - 1) {
+      const trailing = working.slice(lastPipe + 1).trim();
+      if (trailing.startsWith("{") && trailing.endsWith("}")) {
+        rowAttrs = parseAttributes(trailing.slice(1, -1));
+        working = working.slice(0, lastPipe + 1);
+      }
+    }
+    if (working.startsWith("|")) {
+      working = working.slice(1);
+    }
+    if (working.endsWith("|")) {
+      working = working.slice(0, -1);
+    }
+    const cells = [];
+    let current = "";
+    for (let i = 0; i < working.length; i += 1) {
+      if (working[i] === "\\" && working[i + 1] === "|") {
+        current += "|";
+        i += 1;
+      } else if (working[i] === "|") {
+        cells.push(current.trim());
+        current = "";
+      } else {
+        current += working[i];
+      }
+    }
+    cells.push(current.trim());
+    return { cells, rowAttrs };
+  }
+  function isTableDelimiterLine(line) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) {
+      return false;
+    }
+    const { cells } = splitTableRow(trimmed);
+    return cells.length > 0 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+  }
+  function renderPmdBodyToHtml(bodyText, assets = /* @__PURE__ */ new Map()) {
+    const lines = bodyText.replaceAll("\r", "").split("\n");
+    const html = renderBlockLines(lines, assets);
+    return sanitizeHtmlFragment(html);
+  }
+  function renderBlockLines(lines, assets) {
+    const out = [];
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i] ?? "";
+      if (line.trim() === "") {
+        i += 1;
+        continue;
+      }
+      const fenceMatch = /^(`{3,})(.*)$/.exec(line);
+      if (fenceMatch) {
+        const fence = fenceMatch[1];
+        const info = fenceMatch[2]?.trim() ?? "";
+        const codeLines = [];
+        i += 1;
+        while (i < lines.length && !(lines[i] ?? "").startsWith(fence)) {
+          const rawCodeLine = lines[i] ?? "";
+          const unescaped = /^\\+(%PMD:.*)$/.test(rawCodeLine) ? rawCodeLine.slice(1) : rawCodeLine;
+          codeLines.push(unescaped);
+          i += 1;
+        }
+        i += 1;
+        const langClass = info && /^[a-zA-Z0-9_-]+$/.test(info) ? ` class="language-${escapeHtml(info)}"` : "";
+        out.push(`<pre><code${langClass}>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+        continue;
+      }
+      const dirOpenMatch = /^(:{3,})\s+([a-z][a-z0-9-]*)(?:\s+\{([^}]*)\})?\s*$/.exec(line);
+      if (dirOpenMatch) {
+        const markerLen = dirOpenMatch[1].length;
+        const name = dirOpenMatch[2];
+        const attrs = dirOpenMatch[3] ? parseAttributes(dirOpenMatch[3]) : { classes: [], attrs: {} };
+        const innerLines = [];
+        let depth = 1;
+        i += 1;
+        while (i < lines.length && depth > 0) {
+          const cur = lines[i] ?? "";
+          if (/^:{3,}\s+[a-z][a-z0-9-]*/.test(cur)) {
+            depth += 1;
+            innerLines.push(cur);
+          } else if (new RegExp(`^:{${markerLen},}\\s*$`).test(cur)) {
+            depth -= 1;
+            if (depth > 0) {
+              innerLines.push(cur);
+            }
+          } else {
+            innerLines.push(cur);
+          }
+          i += 1;
+        }
+        const safeTag = SAFE_ELEMENT_NAME_RE.test(name) && !UNSAFE_DIRECTIVE_TAG_NAMES.includes(name) ? name : "div";
+        const innerHtml = renderBlockLines(innerLines, assets);
+        out.push(`<${safeTag} data-pmd-directive="${escapeHtml(name)}"${formatHtmlAttrs(attrs)}>${innerHtml}</${safeTag}>`);
+        continue;
+      }
+      const leafMatch = /^::\s+([a-z][a-z0-9-]*)(?:\s+\{([^}]*)\})?\s*$/.exec(line);
+      if (leafMatch) {
+        const name = leafMatch[1];
+        const attrs = leafMatch[2] ? parseAttributes(leafMatch[2]) : { classes: [], attrs: {} };
+        if (name === "page-break") {
+          out.push('<hr class="pmd-page-break" data-pmd-directive="page-break" />');
+        } else {
+          const safeTag = SAFE_ELEMENT_NAME_RE.test(name) && !UNSAFE_DIRECTIVE_TAG_NAMES.includes(name) ? name : "div";
+          out.push(`<${safeTag} data-pmd-directive="${escapeHtml(name)}"${formatHtmlAttrs(attrs)}></${safeTag}>`);
+        }
+        i += 1;
+        continue;
+      }
+      if (line === "---") {
+        out.push("<hr />");
+        i += 1;
+        continue;
+      }
+      const headingMatch = /^(#{1,6})\s+(.+)$/.exec(line);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        const { text, attrs } = splitTrailingAttributes(headingMatch[2]);
+        out.push(`<h${level}${formatHtmlAttrs(attrs)}>${renderInlines(text, assets)}</h${level}>`);
+        i += 1;
+        continue;
+      }
+      if (line.startsWith(">")) {
+        const quoteLines = [];
+        while (i < lines.length && (lines[i] ?? "").startsWith(">")) {
+          quoteLines.push((lines[i] ?? "").replace(/^>\s?/, ""));
+          i += 1;
+        }
+        out.push(`<blockquote>${renderBlockLines(quoteLines, assets)}</blockquote>`);
+        continue;
+      }
+      if (line.trimStart().startsWith("|")) {
+        const tableLines = [];
+        let scan = i;
+        let delimRelIdx = -1;
+        while (scan < lines.length && (lines[scan] ?? "").trimStart().startsWith("|")) {
+          if (delimRelIdx === -1 && isTableDelimiterLine(lines[scan])) {
+            delimRelIdx = tableLines.length;
+          }
+          tableLines.push(lines[scan]);
+          scan += 1;
+        }
+        if (delimRelIdx >= 1) {
+          const headerRows = tableLines.slice(0, delimRelIdx);
+          const bodyRows = tableLines.slice(delimRelIdx + 1);
+          const thead = headerRows.map((row) => {
+            const { cells } = splitTableRow(row);
+            return `<tr>${cells.map((c) => `<th>${renderInlines(c, assets)}</th>`).join("")}</tr>`;
+          }).join("");
+          const tbody = bodyRows.map((row) => {
+            const { cells, rowAttrs } = splitTableRow(row);
+            return `<tr${formatHtmlAttrs(rowAttrs)}>${cells.map((c) => `<td>${renderInlines(c, assets)}</td>`).join("")}</tr>`;
+          }).join("");
+          out.push(`<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`);
+          i = scan;
+          continue;
+        }
+      }
+      if (/^- /.test(line) || /^\d{1,9}\. /.test(line)) {
+        const ordered = /^\d{1,9}\. /.test(line);
+        const listTag = ordered ? "ol" : "ul";
+        const items = [];
+        const itemPrefixRe = ordered ? /^\d{1,9}\. (.*)$/ : /^- (.*)$/;
+        const indentWidth = ordered ? line.indexOf(". ") + 2 : 2;
+        while (i < lines.length && itemPrefixRe.test(lines[i] ?? "")) {
+          const firstLine = itemPrefixRe.exec(lines[i])?.[1] ?? "";
+          const itemLines = [firstLine];
+          i += 1;
+          while (i < lines.length) {
+            const next = lines[i] ?? "";
+            if (next === "" || next.startsWith(" ".repeat(indentWidth))) {
+              itemLines.push(next.slice(indentWidth));
+              i += 1;
+            } else {
+              break;
+            }
+          }
+          items.push(`<li>${renderBlockLines(itemLines, assets)}</li>`);
+        }
+        out.push(`<${listTag}>${items.join("")}</${listTag}>`);
+        continue;
+      }
+      const paraLines = [];
+      while (i < lines.length && (lines[i] ?? "").trim() !== "" && !/^#{1,6}\s/.test(lines[i]) && !/^```/.test(lines[i]) && !/^>/.test(lines[i]) && !/^:{2,}/.test(lines[i]) && lines[i] !== "---" && !/^- /.test(lines[i]) && !/^1\. /.test(lines[i])) {
+        paraLines.push(lines[i]);
+        i += 1;
+      }
+      out.push(`<p>${renderInlines(paraLines.join("\n"), assets)}</p>`);
+    }
+    return out.join("\n");
+  }
+  function preparePreviewStylesheet(rawStyle, assets = /* @__PURE__ */ new Map()) {
+    let css = rawStyle.replace(/\/\*[\s\S]*?\*\//g, "");
+    css = css.replace(/@font-face\s*\{[^}]*\}/gi, "");
+    css = css.replace(/@import\b[^;]*;/gi, "");
+    css = stripAtRuleBlocks(css, "@page");
+    css = css.replace(/expression\s*\(/gi, "invalid-expression(");
+    css = css.replace(/javascript\s*:/gi, "invalid-scheme:");
+    css = css.replace(/url\(\s*["']?asset:([a-z0-9][a-z0-9._-]*)["']?\s*\)/gi, (_m, id) => {
+      const asset = assets.get(id);
+      return asset ? `url("${asset.dataUrl}")` : "none";
+    });
+    return css.trim();
+  }
+  function stripAtRuleBlocks(css, atRule) {
+    let out = "";
+    let idx = 0;
+    const lower = css.toLowerCase();
+    const needle = atRule.toLowerCase();
+    while (idx < css.length) {
+      const found = lower.indexOf(needle, idx);
+      if (found === -1) {
+        out += css.slice(idx);
+        break;
+      }
+      out += css.slice(idx, found);
+      const openBrace = css.indexOf("{", found);
+      if (openBrace === -1) {
+        break;
+      }
+      let depth = 1;
+      let cursor = openBrace + 1;
+      while (cursor < css.length && depth > 0) {
+        if (css[cursor] === "{") {
+          depth += 1;
+        } else if (css[cursor] === "}") {
+          depth -= 1;
+        }
+        cursor += 1;
+      }
+      idx = cursor;
+    }
+    return out;
+  }
+  var BASE_SHADOW_PREVIEW_CSS = `
+:host {
+  all: initial;
+  display: block;
+  color: #1a1a1a;
+  background-color: #ffffff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.pmd-preview-root {
+  color: #1a1a1a;
+  background-color: #ffffff;
+  max-width: 74ch;
+  margin: 0 auto;
+  padding: 20px 24px;
+  box-sizing: border-box;
+}
+.pmd-meta-card {
+  border: 1px solid #d8dde3;
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  background: #f8fafc;
+}
+.pmd-meta-title {
+  margin: 0 0 6px 0;
+  font-size: 1.15em;
+  font-weight: 700;
+}
+.pmd-meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 0.85em;
+  color: #475569;
+}
+.pmd-preview-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.pmd-preview-pill {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+}
+.pmd-preview-pill-stale {
+  border-color: #d97706;
+  background: #fffbeb;
+  color: #92400e;
+}
+.pmd-form-badge, .pmd-page-badge {
+  display: inline-block;
+  font-family: monospace;
+  font-size: 0.82em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #94a3b8;
+  background: #f1f5f9;
+  color: #334155;
+}
+.pmd-page-break {
+  border: none;
+  border-top: 2px dashed #94a3b8;
+  margin: 20px 0;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+}
+th, td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 10px;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+pre {
+  background: #f3f4f6;
+  padding: 10px 12px;
+  border-radius: 4px;
+  overflow-x: auto;
+}
+mark {
+  background-color: #ffe98a;
+  padding: 0 2px;
+}
+`;
+  function buildShadowPreviewContent(pmdDoc, warnings) {
+    const assetResult = resolveAssets(pmdDoc);
+    if (!assetResult.ok) {
+      return {
+        html: `<style>${BASE_SHADOW_PREVIEW_CSS}</style><div class="pmd-preview-root"><p>Asset error: ${escapeHtml(assetResult.error.message)}</p></div>`,
+        styleCss: "",
+        assets: /* @__PURE__ */ new Map()
+      };
+    }
+    const assets = assetResult.value;
+    const metaSection = pmdDoc.sections.find((s) => s.kind === "meta");
+    const bodySection = pmdDoc.sections.find((s) => s.kind === "body");
+    const styleSection = pmdDoc.sections.find((s) => s.kind === "style");
+    const styleCss = typeof styleSection?.parsedData === "string" ? styleSection.parsedData : "";
+    const bodyText = typeof bodySection?.parsedData === "string" ? bodySection.parsedData : "";
+    const metaEntries = metaSection?.metaEntries ?? [];
+    const titleEntry = metaEntries.find((e) => e.key === "title");
+    const otherMeta = metaEntries.filter((e) => e.key !== "title").map((e) => `<span><strong>${escapeHtml(e.key)}:</strong> ${escapeHtml(e.value)}</span>`).join("");
+    const hasOpaque = pmdDoc.sections.some((s) => s.isOpaqueAlpha);
+    const isStaleLayout = warnings.includes("STALE_LAYOUT_UNRECOMPUTED");
+    const pillsHtml = [
+      hasOpaque ? '<span class="pmd-preview-pill">Preserved (Read-Only in Alpha)</span>' : "",
+      isStaleLayout ? '<span class="pmd-preview-pill pmd-preview-pill-stale">Stale Layout</span>' : ""
+    ].filter(Boolean).join("");
+    const previewCss = styleCss ? preparePreviewStylesheet(styleCss, assets) : "";
+    const bodyHtml = renderPmdBodyToHtml(bodyText, assets);
+    const html = [
+      `<style>${BASE_SHADOW_PREVIEW_CSS}
+${previewCss}</style>`,
+      '<div class="pmd-preview-root">',
+      pillsHtml ? `<div class="pmd-preview-pills">${pillsHtml}</div>` : "",
+      metaEntries.length > 0 ? `<header class="pmd-meta-card">${titleEntry ? `<h2 class="pmd-meta-title">${escapeHtml(titleEntry.value)}</h2>` : ""}<div class="pmd-meta-grid">${otherMeta}</div></header>` : "",
+      `<main class="pmd-preview-body">${bodyHtml}</main>`,
+      "</div>"
+    ].join("");
+    return { html, styleCss, assets };
+  }
+  return __toCommonJS(index_exports);
+})();
+
+  </script>
+
   <script>
     (function () {
       "use strict";
@@ -714,72 +2063,196 @@ Vault notes and structured blocks stay readable as plain text on disk.
         return attrs;
       }
 
-      function getCoreBinding() {
-        const core = window.PmdCore || globalThis.PmdCore || null;
-        if (core) {
-          const parseFn = typeof core.parseDocument === "function" ? core.parseDocument : core.parsePmdDocument;
-          const serializeFn = typeof core.serializeDocument === "function" ? core.serializeDocument : core.serializePmdDocument;
-          if (typeof parseFn === "function" && typeof serializeFn === "function") {
-            return {
-              connected: true,
-              parse: (src) => parseFn.call(core, src),
-              serialize: (doc) => serializeFn.call(core, doc)
-            };
-          }
-        }
-        return {
-          connected: false,
-          parse: (rawText) => {
-            const normalized = String(rawText || "").replace(/\r\n/g, "\n");
-            const lines = normalized.split("\n");
-            let frontmatter = {};
-            let bodyStart = 0;
-            if (lines[0] && lines[0].trim() === "---") {
-              const closeIdx = lines.indexOf("---", 1);
-              if (closeIdx > 0) {
-                for (const fmLine of lines.slice(1, closeIdx)) {
-                  const kvMatch = /^\s*([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(fmLine);
-                  if (kvMatch) {
-                    const rawValue = kvMatch[2].trim();
-                    const unquoted = /^"(.*)"$/.exec(rawValue);
-                    frontmatter[kvMatch[1]] = unquoted ? unquoted[1] : rawValue;
-                  }
-                }
-                bodyStart = closeIdx + 1;
-                while (bodyStart < lines.length && lines[bodyStart].trim() === "") bodyStart++;
+      /**
+       * Splits a leading `---\n...\n---` frontmatter block off the raw source,
+       * parsing its `key: value` pairs. Used unconditionally -- core-bound or
+       * not -- since this is plain string handling independent of PMD's real
+       * %PMD: envelope format (see the big comment in getCoreBinding() below
+       * for why that envelope format doesn't apply to these sample documents).
+       */
+      function extractFrontmatter(normalizedText) {
+        const lines = normalizedText.split("\n");
+        const frontmatter = {};
+        let bodyStart = 0;
+        if (lines[0] && lines[0].trim() === "---") {
+          const closeIdx = lines.indexOf("---", 1);
+          if (closeIdx > 0) {
+            for (const fmLine of lines.slice(1, closeIdx)) {
+              const kvMatch = /^\s*([a-zA-Z0-9_-]+)\s*:\s*(.*)$/.exec(fmLine);
+              if (kvMatch) {
+                const rawValue = kvMatch[2].trim();
+                const unquoted = /^"(.*)"$/.exec(rawValue);
+                frontmatter[kvMatch[1]] = unquoted ? unquoted[1] : rawValue;
               }
             }
-            const bodyText = lines.slice(bodyStart).join("\n");
-            return {
-              frontmatter,
-              rootBlocks: bodyText.trim() ? [{ type: "markdown", content: bodyText }] : [],
-              allBlocks: [],
-              warnings: ["Bind window.PmdCore (@pmd-tools/core) for full spec parsing and serialization."],
-              normalizedSource: normalized
-            };
-          },
-          serialize: (parsed) => parsed.normalizedSource || ""
+            bodyStart = closeIdx + 1;
+            while (bodyStart < lines.length && lines[bodyStart].trim() === "") bodyStart++;
+          }
+        }
+        return { frontmatter, bodyText: lines.slice(bodyStart).join("\n") };
+      }
+
+      /**
+       * IMPORTANT: these sample documents use a frontmatter + plain-Markdown-
+       * with-inline-`:::`-directives format -- NOT PMD's real %PMD-0.1 /
+       * %PMD:meta / %PMD:body container envelope. @pmd-tools/core's
+       * parseDocument()/serializeDocument() only understand that envelope
+       * format, so calling them on these samples fails outright (confirmed
+       * live: "document.sections is not iterable" / "canonical.replace is
+       * not a function"). They are deliberately NOT used here.
+       *
+       * What *is* real and used: core's renderPmdBodyToHtml(), which renders
+       * Markdown body text (headings, tables, ::: / :: directives, etc.) to
+       * HTML -- that's a correct, general operation on plain body text,
+       * independent of the envelope. "Connected" below means exactly that
+       * function is available, nothing more.
+       */
+      function getCoreBinding() {
+        const core = window.PmdCore || globalThis.PmdCore || null;
+        const connected = !!(core && typeof core.renderPmdBodyToHtml === "function");
+        return {
+          connected,
+          renderBody: connected
+            ? (bodyText, assets) => core.renderPmdBodyToHtml(bodyText, assets)
+            : (bodyText) => renderMarkdownFragment(bodyText)
         };
+      }
+
+      /**
+       * Enhances core's correctly-structured but static HTML output: core
+       * renders `::: table` / `::: form` as tagged wrapper elements
+       * (data-pmd-directive="table"/"form") around a real <table> or
+       * <ul>/<li> list -- but core has no formula evaluation or form-field
+       * interactivity at all (verified: no formula/:field/:check/:choice
+       * handling anywhere in @pmd-tools/core's renderer). This finds those
+       * wrapper elements and upgrades their contents in place: formula cells
+       * get evaluated (reusing evaluateFormulaExpression), numeric cells
+       * become editable inputs, and "field [type] (attrs): default" list
+       * items become real <input>/<select>/checkbox controls -- the same
+       * interactive behavior this prototype already had, now layered on top
+       * of core's correct structural parsing instead of a second,
+       * independent reimplementation of it.
+       *
+       * Position-based keys (tbl-0, frm-0, ...) are used rather than each
+       * directive's own {id=...} attribute: core's attribute syntax only
+       * recognizes the #id/.class/lang=xx shorthand (SPEC.md §3.2), not
+       * arbitrary id="..." key=value pairs like these sample documents use,
+       * so that attribute is silently dropped by core -- confirmed directly,
+       * not assumed.
+       */
+      function enhanceCoreDirectiveBlocks(container) {
+        let tableIdx = 0;
+        container.querySelectorAll('[data-pmd-directive="table"], [data-pmd-directive="formula-table"]').forEach((wrapper) => {
+          const table = wrapper.querySelector("table");
+          const bodyRows = table ? Array.from(table.querySelectorAll("tbody tr")) : [];
+          if (!table || bodyRows.length === 0) return;
+          const tableId = `${state.activeSampleId}:tbl-${tableIdx++}`;
+
+          const matrix = bodyRows.map((tr, rIdx) =>
+            Array.from(tr.querySelectorAll("td")).map((td, cIdx) => {
+              const key = `${tableId}:${rIdx}:${cIdx}`;
+              return Object.prototype.hasOwnProperty.call(state.formulaOverrides, key)
+                ? state.formulaOverrides[key]
+                : td.textContent.trim();
+            })
+          );
+
+          bodyRows.forEach((tr, rIdx) => {
+            Array.from(tr.querySelectorAll("td")).forEach((td, cIdx) => {
+              const key = `${tableId}:${rIdx}:${cIdx}`;
+              const val = matrix[rIdx][cIdx];
+              const isFormula = String(val).trim().startsWith("=");
+              if (isFormula) {
+                const evalRes = evaluateFormulaExpression(val, matrix);
+                td.innerHTML = `<span>${escapeHtml(evalRes.display)}</span><span class="block text-[10px] font-normal text-slate-400">${escapeHtml(val)}</span>`;
+                td.title = `Formula: ${val}`;
+                td.classList.add(
+                  "font-mono", "text-xs", "bg-indigo-50/60", "dark:bg-indigo-950/40",
+                  "text-indigo-700", "dark:text-indigo-300", "font-semibold"
+                );
+                return;
+              }
+              const isNumeric = !Number.isNaN(parseFloat(val)) && String(val).trim() !== "";
+              if (isNumeric) {
+                td.innerHTML = `<input type="text" data-formula-key="${escapeHtml(key)}" value="${escapeHtml(val)}" aria-label="Editable cell ${escapeHtml(key)}" class="formula-cell-input w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />`;
+              }
+            });
+          });
+        });
+
+        let formIdx = 0;
+        container.querySelectorAll('[data-pmd-directive="form"]').forEach((wrapper) => {
+          const formId = `${state.activeSampleId}:frm-${formIdx++}`;
+          Array.from(wrapper.querySelectorAll("li")).forEach((li, idx) => {
+            const lineText = li.textContent.trim();
+            const typeMatch = lineText.match(/^field \[([a-zA-Z0-9_-]+)\]\s*(?:\(([^)]*)\))?\s*:\s*(.*)$/);
+            if (!typeMatch) return;
+            const fType = typeMatch[1];
+            const fAttrs = parseAttributes(typeMatch[2] || "");
+            const defaultVal = typeMatch[3].trim();
+            const label = fAttrs.label || `Field ${idx + 1}`;
+            const stateKey = `${formId}:${label}:${idx}`;
+
+            if (fType === "checkbox") {
+              const checked = Object.prototype.hasOwnProperty.call(state.formValues, stateKey)
+                ? Boolean(state.formValues[stateKey])
+                : defaultVal.toLowerCase() === "checked" || defaultVal.toLowerCase() === "true";
+              li.innerHTML = `
+                <label class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 cursor-pointer py-1">
+                  <input type="checkbox" data-form-key="${escapeHtml(stateKey)}" data-form-kind="checkbox" ${checked ? "checked" : ""} class="pmd-form-input w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                  <span>${escapeHtml(label)}</span>
+                </label>`;
+            } else if (fType === "select") {
+              const options = (fAttrs.options || defaultVal || "Option A|Option B")
+                .split("|").map((o) => o.trim()).filter(Boolean);
+              const currentVal = Object.prototype.hasOwnProperty.call(state.formValues, stateKey)
+                ? state.formValues[stateKey]
+                : defaultVal || options[0] || "";
+              li.innerHTML = `
+                <div class="space-y-1">
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(label)}</label>
+                  <select data-form-key="${escapeHtml(stateKey)}" data-form-kind="select" class="pmd-form-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    ${options.map((opt) => `<option value="${escapeHtml(opt)}" ${opt === currentVal ? "selected" : ""}>${escapeHtml(opt)}</option>`).join("")}
+                  </select>
+                </div>`;
+            } else {
+              const currentText = Object.prototype.hasOwnProperty.call(state.formValues, stateKey)
+                ? state.formValues[stateKey]
+                : defaultVal;
+              li.innerHTML = `
+                <div class="space-y-1">
+                  <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">${escapeHtml(label)}</label>
+                  <input type="text" data-form-key="${escapeHtml(stateKey)}" data-form-kind="text" value="${escapeHtml(currentText)}" class="pmd-form-input w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>`;
+            }
+            li.classList.remove("list-disc");
+            li.style.listStyle = "none";
+          });
+        });
       }
 
       function parseWithCore(rawText) {
         const adapter = getCoreBinding();
         const normalized = String(rawText || "").replace(/\r\n/g, "\n");
-        const doc = adapter.parse(normalized) || {};
+        const { frontmatter, bodyText } = extractFrontmatter(normalized);
         return {
           coreConnected: adapter.connected,
-          frontmatter: doc.frontmatter || {},
-          rootBlocks: doc.rootBlocks || [],
-          allBlocks: doc.allBlocks || [],
-          warnings: doc.warnings || [],
-          normalizedSource: doc.normalizedSource ?? normalized,
-          _doc: doc
+          frontmatter,
+          rootBlocks: bodyText.trim() ? [{ type: "markdown", content: bodyText }] : [],
+          allBlocks: [],
+          warnings: adapter.connected
+            ? []
+            : ["Bind window.PmdCore (@pmd-tools/core) for real ::: / :: directive rendering."],
+          normalizedSource: normalized
         };
       }
 
+      // Round-trip comparison is identity-based (no real re-serialization step
+      // applies to this frontmatter + plain-Markdown sample format -- see the
+      // comment on getCoreBinding() above), so "serialize" just echoes the
+      // original source back unchanged.
       function serializeWithCore(parsed) {
-        const adapter = getCoreBinding();
-        return adapter.serialize(parsed._doc || parsed);
+        return parsed.normalizedSource || "";
       }
 
       function computeRoundTripReport(sourceText) {
@@ -1342,11 +2815,16 @@ Vault notes and structured blocks stay readable as plain text on disk.
           `
             : "";
 
+        const binding = getCoreBinding();
         const bodyHtml = (parsed.rootBlocks || [])
-          .map((node) => (node.type === "markdown" ? `<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">${renderMarkdownFragment(node.content)}</div>` : renderBlockNode(node)))
+          .map((node) => (node.type === "markdown" ? `<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">${binding.renderBody(node.content)}</div>` : renderBlockNode(node)))
           .join("");
 
         els.preview.innerHTML = fmCard + (bodyHtml || `<div class="text-xs text-slate-500 italic">No content blocks yet.</div>`);
+
+        if (binding.connected) {
+          enhanceCoreDirectiveBlocks(els.preview);
+        }
 
         els.preview.querySelectorAll(".pmd-form-input").forEach((input) => {
           const handler = () => {
