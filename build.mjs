@@ -3,6 +3,7 @@
  * Copies static `./` assets to `dist/`, bundles `src/app.ts`, and emits `.sha256` checksums.
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import esbuild from 'esbuild';
@@ -25,6 +26,17 @@ await esbuild.build({
   sourcemap: false,
   logLevel: 'info',
 });
+
+// Give the service worker's cache a build-specific name (hash of the built
+// app.js) instead of a static string, so a real change always gets a real
+// new cache name -- its own existing `activate` handler then actually
+// deletes the old one, rather than reusing a stale cache forever.
+const appJsContent = fs.readFileSync(path.join(distDir, 'app.js'));
+const buildId = createHash('sha256').update(appJsContent).digest('hex').slice(0, 12);
+const swPath = path.join(distDir, 'sw.js');
+const swContent = fs.readFileSync(swPath, 'utf8');
+fs.writeFileSync(swPath, swContent.replace('__BUILD_ID__', buildId));
+console.log(`sw.js cache name -> pmd-tools-pwa-${buildId}`);
 
 function collectFiles(dir) {
   const out = [];
