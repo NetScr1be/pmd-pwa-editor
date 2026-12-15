@@ -58,11 +58,19 @@ function renderSectionCards(
       const badgeClass = section.isOpaqueAlpha
         ? 'pmd-section-badge pmd-section-badge-opaque'
         : 'pmd-section-badge';
+      // Explicit per-kind labels -- not a catch-all fallback, which silently
+      // mislabeled any newly-non-opaque kind as "Scoped CSS" (real bug: this
+      // happened to `form` the moment it stopped being opaque, since the old
+      // fallback assumed "not opaque and not asset" could only ever be style).
       const badgeText = section.isOpaqueAlpha
         ? 'Preserved (Opaque Alpha)'
         : section.kind === 'asset'
           ? 'Embedded Asset'
-          : 'Scoped CSS';
+          : section.kind === 'style'
+            ? 'Scoped CSS'
+            : section.kind === 'form'
+              ? 'Interactive Form'
+              : section.kind;
 
       let assetVisual = '';
       if (section.kind === 'asset' && section.assetHeader) {
@@ -89,7 +97,7 @@ function renderSectionCards(
   return [
     `<style>${CONTAINER_INSPECTOR_CSS}</style>`,
     '<section class="pmd-container-showcase" aria-label="PMD Container Sections">',
-    `<div class="pmd-showcase-header"><h3 class="pmd-showcase-title">Embedded &amp; Preserved PMD Sections</h3><span class="pmd-showcase-count">${documentNode.sections.length} Sections + Magic/End</span></div>`,
+    `<div class="pmd-showcase-header"><h3 class="pmd-showcase-title">PMD Container Sections</h3><span class="pmd-showcase-count">${documentNode.sections.length} Sections + Magic/End</span></div>`,
     `<div class="pmd-showcase-grid">${cards}</div>`,
     '</section>',
   ].join('');
