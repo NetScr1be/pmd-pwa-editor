@@ -1843,8 +1843,8 @@ title: "Release Readiness & Budget Check"
 ::: formula-table {id="tbl-costs"}
 | Item | Units | Unit Cost | Total |
 | --- | --- | --- | --- |
-| Build Runners | 2 | 15 | =SUM(B1:B2) |
-| Test Matrix | 4 | 10 | =AVG(C1:C2) |
+| Build Runners | 2 | 15 | =B1*C1 |
+| Test Matrix | 4 | 10 | =B2*C2 |
 :::
 
 ::: comment {id="cmt-1" author="Reviewer" anchor="tbl-costs" status="open"}
@@ -2370,9 +2370,21 @@ Vault notes and structured blocks stay readable as plain text on disk.
           return { display: Number.isInteger(avg) ? String(avg) : avg.toFixed(2), numeric: avg };
         }
 
-        if (/^[0-9+\-*/().\s]+$/.test(body)) {
+        // Substitute bare single-cell references (e.g. B1, C1) with their
+        // numeric values before evaluating arithmetic, so formulas like
+        // "=B1*C1" (this row's Units times this row's Unit Cost) work, not
+        // just column ranges (SUM/AVG above) or plain number literals.
+        const resolvedBody = body.replace(/\b([A-Z]+)(\d+)\b/gi, (_m, col, row) => {
+          const c = colLetterToIdx(col);
+          const r = parseInt(row, 10) - 1;
+          const cellRaw = rowsMatrix[r]?.[c] ?? "";
+          const num = parseFloat(String(cellRaw).replace(/[^0-9.-]+/g, ""));
+          return Number.isNaN(num) ? "NaN" : String(num);
+        });
+
+        if (/^[0-9+\-*/().\s]+$/.test(resolvedBody)) {
           try {
-            const result = Function(`"use strict"; return (${body});`)();
+            const result = Function(`"use strict"; return (${resolvedBody});`)();
             if (typeof result === "number" && Number.isFinite(result)) {
               return {
                 display: Number.isInteger(result) ? String(result) : result.toFixed(2),
