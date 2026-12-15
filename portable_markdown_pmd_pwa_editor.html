@@ -121,6 +121,7 @@
           <button
             id="btn-roundtrip"
             type="button"
+            title="Check that this document can be saved and reopened without losing or changing anything"
             class="px-3 py-2 rounded-xl text-xs font-medium bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white shadow-sm transition cursor-pointer"
           >
             Run Round-Trip
@@ -128,6 +129,7 @@
           <button
             id="btn-reset-sample"
             type="button"
+            title="Discard your edits and restore this sample to its original text"
             class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
           >
             Reset Sample
@@ -135,6 +137,7 @@
           <button
             id="btn-copy-pmd"
             type="button"
+            title="Copy this document's raw .pmd text to your clipboard"
             class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
           >
             Copy .pmd
@@ -142,6 +145,7 @@
           <button
             id="btn-download-pmd"
             type="button"
+            title="Save this document as a .pmd file to your computer"
             class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
           >
             Download .pmd
@@ -306,10 +310,10 @@
             </h3>
           </div>
           <div class="flex items-center gap-1.5">
-            <button id="btn-recalc-formulas" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 cursor-pointer">
+            <button id="btn-recalc-formulas" type="button" title="Recalculate any table totals/formulas using the numbers you've typed in the preview" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70 cursor-pointer">
               Recalc Formulas
             </button>
-            <button id="btn-clear-form" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer">
+            <button id="btn-clear-form" type="button" title="Clear anything you've typed into checkboxes, form fields, or table cells in this preview" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 cursor-pointer">
               Reset Interactive State
             </button>
           </div>
@@ -334,7 +338,7 @@
         <div class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/40 dark:bg-slate-950/30">
           <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-medium text-slate-600 dark:text-slate-300">Canonical Fidelity</span>
+              <span class="font-medium text-slate-600 dark:text-slate-300" title="How much of the document came back byte-for-byte identical after being saved and reopened. 100% means nothing was lost or changed.">Canonical Fidelity</span>
               <span id="rt-fidelity-score" class="font-mono font-semibold text-slate-900 dark:text-white">0.0%</span>
             </div>
             <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
@@ -353,13 +357,13 @@
           </div>
 
           <div class="grid grid-cols-3 gap-1 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 p-1 text-[11px] font-semibold">
-            <button data-rt-tab="diff" type="button" class="rt-tab-btn py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
+            <button data-rt-tab="diff" type="button" title="Shows exactly which lines changed when the document was saved and reopened" class="rt-tab-btn py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm cursor-pointer">
               Diff &amp; Checks
             </button>
-            <button data-rt-tab="canonical" type="button" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
+            <button data-rt-tab="canonical" type="button" title="Shows the exact text the document would be saved as right now" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
               Canonical
             </button>
-            <button data-rt-tab="ast" type="button" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
+            <button data-rt-tab="ast" type="button" title="Shows how the document was broken down into its structural pieces (sections, tables, forms, etc.)" class="rt-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-300 cursor-pointer">
               Blocks / AST
             </button>
           </div>
@@ -377,10 +381,10 @@
           <div id="rt-panel-canonical" class="hidden">
             <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5">
               <div class="flex items-center justify-between mb-1.5">
-                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300" title="The exact text this document would be saved as right now">
                   Re-serialized Canonical .pmd
                 </span>
-                <button id="btn-apply-canonical" type="button" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
+                <button id="btn-apply-canonical" type="button" title="Replace the editor's text with this saved version" class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">
                   Load into Editor
                 </button>
               </div>
@@ -593,6 +597,7 @@ Vault notes and structured blocks stay readable as plain text on disk.
       function highlightPmdSource(rawText) {
         const normalized = String(rawText || "").replace(/\r\n/g, "\n");
         const lines = normalized.split("\n");
+        let inFrontmatter = false;
         let frontmatterClosed = false;
 
         return lines
