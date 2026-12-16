@@ -152,6 +152,18 @@ button:disabled {
   font-size: 0.92rem;
   line-height: 1.5;
   resize: none;
+  box-sizing: border-box;
+}
+
+.pmd-body-label {
+  font-size: 0.78rem;
+  color: var(--text-muted, #64748b);
+}
+
+.pmd-body-edit-error {
+  color: #dc2626;
+  font-size: 0.82rem;
+  min-height: 1.2em;
 }
 
 .pmd-preview-host {
@@ -162,8 +174,17 @@ button:disabled {
   background: var(--surface);
 }
 
+.pmd-raw-pane {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-height: 0;
+}
+
 .pmd-raw-view {
   flex: 1 1 auto;
+  min-height: 260px;
   overflow: auto;
   margin: 0;
   padding: 0.85rem;
@@ -174,6 +195,9 @@ button:disabled {
   font-size: 0.85rem;
   white-space: pre-wrap;
   word-break: break-word;
+  resize: none;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .pmd-hidden-input {

@@ -115,6 +115,7 @@ export function renderPwaShadowPreview(
   hostElement: HTMLElement,
   documentNode: PmdDocument,
   warnings: readonly PmdWarningCode[],
+  onFieldChange?: (name: string, value: string) => void,
 ): ShadowRoot {
   const shadow = hostElement.shadowRoot ?? hostElement.attachShadow({ mode: 'open' });
   const { html, styleCss, assets } = buildShadowPreviewContent(documentNode, warnings);
@@ -137,5 +138,29 @@ export function renderPwaShadowPreview(
 
   const parsed = new DOMParser().parseFromString(html + renderSectionCards(documentNode, assets), "text/html");
   shadow.replaceChildren(...Array.from(parsed.body.childNodes));
+
+  // Wire up the real `<input>`/checkbox/radio elements `buildShadowPreviewContent`
+  // renders for `:field`/`:check`/`:choice` (same fix as the Obsidian plugin:
+  // those inputs reflected the current %PMD:form answers and were visually
+  // editable, but nothing captured a change back into the document, so
+  // anything typed was lost the moment the file was reopened).
+  if (onFieldChange) {
+    shadow.querySelectorAll<HTMLInputElement>('.pmd-field').forEach((el) => {
+      const name = el.dataset.fieldName;
+      if (!name) return;
+      if (el.type === 'text') {
+        el.addEventListener('input', () => onFieldChange(name, el.value));
+      } else if (el.type === 'checkbox') {
+        el.addEventListener('change', () => onFieldChange(name, el.checked ? 'yes' : 'no'));
+      } else if (el.type === 'radio') {
+        el.addEventListener('change', () => {
+          if (el.checked && el.dataset.fieldValue) {
+            onFieldChange(name, el.dataset.fieldValue);
+          }
+        });
+      }
+    });
+  }
+
   return shadow;
 }

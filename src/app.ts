@@ -12,6 +12,7 @@ import {
   parseDocument,
   serializeDocument,
   updateBodySection,
+  updateFormSection,
   updateMetaSection,
   type PmdDocument,
   type PmdParseError,
@@ -213,16 +214,79 @@ async function persistSnapshot(): Promise<void> {
 }
 
 async function commitTransition(nextDoc: PmdDocument, nextWarnings: readonly PmdWarningCode[]): Promise<void> {
+  // Update state synchronously, before the `await` below, so a mode switch
+  // that happens in the gap always reads the edited document (same race the
+  // Obsidian plugin had: switching Author -> Preview -> Author right after
+  // typing could render from the pre-edit document if this was delayed
+  // until after `serializeDocument` resolved).
+  state.parsedDoc = nextDoc;
+  state.warnings = nextWarnings;
+  renderPills();
+
   const serialized = await serializeDocument(nextDoc);
   if (!serialized.ok) {
     logger.error(`Serialization failed: ${serialized.error.code}`);
     return;
   }
-  state.parsedDoc = nextDoc;
-  state.warnings = nextWarnings;
   state.rawText = serialized.value;
   await persistSnapshot();
-  renderPills();
+}
+
+/**
+ * Writes one `:field`/`:check`/`:choice` edit from Basic Preview into
+ * `%PMD:form` (SPEC.md section 2.3: "Filling in a form changes the form
+ * section and nothing else"), merging it with whatever answers are already
+ * there rather than replacing the whole section.
+ */
+function commitFieldChange(name: string, value: string): void {
+  if (!state.parsedDoc) return;
+  const formSection = state.parsedDoc.sections.find((s) => s.kind === 'form');
+  const rawAnswers = formSection?.parsedData;
+  const currentAnswers: Record<string, string> =
+    rawAnswers && typeof rawAnswers === 'object' && !Array.isArray(rawAnswers)
+      ? { ...(rawAnswers as Readonly<Record<string, string>>) }
+      : {};
+  currentAnswers[name] = value;
+
+  const res = updateFormSection(state.parsedDoc, currentAnswers);
+  if (res.ok) {
+    void commitTransition(res.value.document, res.value.warnings);
+  } else {
+    logger.error(`Form field commit rejected: ${res.error.code}`);
+  }
+}
+
+/**
+ * Updates the diagnostic banner, the mode tabs' disabled state, and the
+ * Export button's disabled state in place, without a full `render()` (same
+ * fix as the Obsidian plugin: Raw Container's live re-parse on every
+ * keystroke updated `state.parseError` correctly, but these only being
+ * drawn once per full `render()` left a stale banner/disabled controls even
+ * after the document became valid again).
+ */
+function refreshDiagnosticChrome(): void {
+  const bannerHost = document.querySelector<HTMLElement>('.pmd-diagnostic-banner-host');
+  if (bannerHost) {
+    bannerHost.replaceChildren();
+    if (state.parseError) {
+      const banner = document.createElement('div');
+      banner.className = 'pmd-diagnostic-banner';
+      const lineStr = state.parseError.line ? ` (line ${state.parseError.line})` : '';
+      const title = document.createElement('strong');
+      title.textContent = `Read-Only Diagnostic Mode — ${state.parseError.code}${lineStr}`;
+      const msg = document.createElement('p');
+      msg.textContent = state.parseError.message;
+      banner.append(title, msg);
+      bannerHost.appendChild(banner);
+    }
+  }
+  document.querySelectorAll<HTMLButtonElement>('.pmd-pwa-modes button').forEach((btn) => {
+    btn.disabled = state.parseError !== null && btn.dataset.modeId !== 'raw';
+  });
+  const exportBtn = document.querySelector<HTMLButtonElement>('[data-role="export"]');
+  if (exportBtn) {
+    exportBtn.disabled = state.parseError !== null;
+  }
 }
 
 function renderPills(): void {
@@ -284,6 +348,7 @@ function render(): void {
   const exportBtn = document.createElement('button');
   exportBtn.textContent = 'Export .pmd';
   exportBtn.className = 'is-primary';
+  exportBtn.dataset.role = 'export';
   exportBtn.disabled = state.parseError !== null;
   exportBtn.addEventListener('click', async () => {
     if (state.parseError) return;
@@ -304,6 +369,7 @@ function render(): void {
     const btn = document.createElement('button');
     btn.textContent = item.label;
     btn.className = state.mode === item.id ? 'is-active' : '';
+    btn.dataset.modeId = item.id;
     btn.disabled = state.parseError !== null && item.id !== 'raw';
     btn.addEventListener('click', () => {
       state.mode = item.id;
@@ -318,34 +384,57 @@ function render(): void {
   root.appendChild(header);
   renderPills();
 
-  if (state.parseError) {
-    const banner = document.createElement('div');
-    banner.className = 'pmd-diagnostic-banner';
-    const lineStr = state.parseError.line ? ` (line ${state.parseError.line})` : '';
-    const title = document.createElement('strong');
-    title.textContent = `Read-Only Diagnostic Mode — ${state.parseError.code}${lineStr}`;
-    const msg = document.createElement('p');
-    msg.textContent = state.parseError.message;
-    banner.append(title, msg);
-    root.appendChild(banner);
-  }
+  root.appendChild(document.createElement('div')).className = 'pmd-diagnostic-banner-host';
+  refreshDiagnosticChrome();
 
   const workspace = document.createElement('main');
   workspace.className = 'pmd-workspace';
   root.appendChild(workspace);
 
   if (!state.parsedDoc || state.mode === 'raw') {
-    const pre = document.createElement('pre');
-    pre.className = 'pmd-raw-view';
-    pre.textContent = state.rawText;
-    workspace.appendChild(pre);
+    // A real editable view, not a read-only dump (same fix as the Obsidian
+    // plugin's Raw Container: pasting a complete container copied from
+    // SPEC.md needs somewhere to actually load it).
+    const wrap = document.createElement('div');
+    wrap.className = 'pmd-raw-pane';
+    const textarea = document.createElement('textarea');
+    textarea.className = 'pmd-raw-view';
+    textarea.setAttribute('aria-label', 'Raw Portable Markdown container');
+    textarea.value = state.rawText;
+    const errorEl = document.createElement('div');
+    errorEl.className = 'pmd-body-edit-error';
+    if (state.parseError) {
+      const lineLabel = state.parseError.line ? ` (line ${state.parseError.line})` : '';
+      errorEl.textContent = `${state.parseError.code}${lineLabel}: ${state.parseError.message}`;
+    }
+    textarea.addEventListener('input', () => {
+      const normalized = textarea.value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+      state.rawText = normalized;
+      const parsed = parseDocument(normalized);
+      if (parsed.ok) {
+        state.parsedDoc = parsed.value;
+        state.parseError = null;
+        state.warnings = [];
+        errorEl.textContent = '';
+        void persistSnapshot();
+      } else {
+        state.parsedDoc = null;
+        state.parseError = parsed.error;
+        const lineLabel = parsed.error.line ? ` (line ${parsed.error.line})` : '';
+        errorEl.textContent = `${parsed.error.code}${lineLabel}: ${parsed.error.message}`;
+      }
+      renderPills();
+      refreshDiagnosticChrome();
+    });
+    wrap.append(textarea, errorEl);
+    workspace.appendChild(wrap);
     return;
   }
 
   if (state.mode === 'preview') {
     const host = document.createElement('div');
     host.className = 'pmd-preview-host';
-    renderPwaShadowPreview(host, state.parsedDoc, state.warnings);
+    renderPwaShadowPreview(host, state.parsedDoc, state.warnings, commitFieldChange);
     workspace.appendChild(host);
     return;
   }
@@ -377,21 +466,35 @@ function render(): void {
     metaGrid.appendChild(wrap);
   }
 
+  const bodyLabel = document.createElement('label');
+  bodyLabel.className = 'pmd-body-label';
+  bodyLabel.textContent =
+    'Body (%PMD:body content only -- raw container markers are not written here; see Raw Container)';
+
   const bodySection = state.parsedDoc.sections.find((s) => s.kind === 'body');
   const textarea = document.createElement('textarea');
   textarea.className = 'pmd-body-editor';
   textarea.setAttribute('aria-label', 'Portable Markdown body');
   textarea.value = typeof bodySection?.parsedData === 'string' ? bodySection.parsedData : '';
+  const bodyErrorEl = document.createElement('div');
+  bodyErrorEl.className = 'pmd-body-edit-error';
   textarea.addEventListener('input', () => {
     if (!state.parsedDoc) return;
     const normalized = textarea.value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     const res = updateBodySection(state.parsedDoc, normalized);
     if (res.ok) {
+      bodyErrorEl.textContent = '';
       void commitTransition(res.value.document, res.value.warnings);
+    } else {
+      // Not committed -- the textarea still shows what was typed, but it
+      // won't be saved or survive a mode switch until this is fixed (same
+      // fix as the Obsidian plugin: the rejection used to be silent, so a
+      // stray unescaped "%PMD:" line looked like edits randomly reverting).
+      bodyErrorEl.textContent = `Not saved: ${res.error.message}`;
     }
   });
 
-  workspace.append(metaGrid, textarea);
+  workspace.append(metaGrid, bodyLabel, textarea, bodyErrorEl);
 }
 
 async function bootstrap(): Promise<void> {
