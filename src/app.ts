@@ -158,7 +158,11 @@ const STARTER_PMD = [
   "",
 ].join('\n');
 
-const logger = createLogger('pwa-editor', 'v0.1.0-alpha');
+// __PWA_VERSION__ is injected at build time from package.json (build.mjs)
+// rather than hardcoded here, so this never goes stale across real releases
+// the way the Obsidian plugin's own hardcoded version string did.
+declare const __PWA_VERSION__: string;
+const logger = createLogger('pwa-editor', `v${__PWA_VERSION__}`);
 const authSlot = createAlphaAuthSlot();
 
 interface AppState {

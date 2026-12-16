@@ -11,6 +11,7 @@ import esbuild from 'esbuild';
 const pwaRoot = path.resolve(import.meta.dirname);
 const publicDir = path.join(pwaRoot, 'public');
 const distDir = path.join(pwaRoot, 'dist');
+const pkgVersion = JSON.parse(fs.readFileSync(path.join(pwaRoot, 'package.json'), 'utf8')).version;
 
 fs.rmSync(distDir, { recursive: true, force: true });
 fs.mkdirSync(distDir, { recursive: true });
@@ -25,6 +26,9 @@ await esbuild.build({
   target: 'es2022',
   sourcemap: false,
   logLevel: 'info',
+  // Real package.json version, not a literal, so the logger's provenance
+  // string (see app.ts) can't go stale across releases.
+  define: { __PWA_VERSION__: JSON.stringify(pkgVersion) },
 });
 
 // Give the service worker's cache a build-specific name (hash of the built
