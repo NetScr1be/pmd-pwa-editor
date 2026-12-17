@@ -20,7 +20,6 @@ import {
 } from '@pmd-tools/core';
 import { renderPwaShadowPreview } from './render/Preview.js';
 import {
-  loadRecoverySnapshot,
   openLocalPmdFile,
   saveOrDownloadPmdFile,
   saveRecoverySnapshot,
@@ -509,12 +508,15 @@ async function bootstrap(): Promise<void> {
   const identity = await authSlot.identityProvider.getIdentity();
   state.authLabel = identity.authenticated ? 'Authenticated' : `Alpha Local (${identity.mode})`;
 
-  const snapshot = await loadRecoverySnapshot();
-  if (snapshot) {
-    applyParsedText(snapshot.content, snapshot.fileName);
-  } else {
-    applyParsedText(STARTER_PMD, STARTER_FILE_NAME);
-  }
+  // Every reload opens on the tour doc, full stop -- a saved IndexedDB
+  // snapshot used to win here automatically, which meant a plain reload
+  // silently kept restoring whatever you'd typed in a previous visit
+  // instead of starting over (confirmed: a hard refresh doesn't clear
+  // IndexedDB, so it never actually "started fresh" the way a reload
+  // normally implies). This is the public demo/outreach entry point --
+  // a surprising "why am I seeing my old test content" is worse here
+  // than losing unsaved edits on an unintentional reload.
+  applyParsedText(STARTER_PMD, STARTER_FILE_NAME);
 
   render();
   logger.info('PWA editor initialized');
