@@ -153,7 +153,7 @@ export function renderPwaShadowPreview(
   // anything typed was lost the moment the file was reopened).
   if (onFieldChange) {
     shadow.querySelectorAll<HTMLInputElement>('.pmd-field').forEach((el) => {
-      const name = el.dataset.fieldName;
+      const name = el.dataset.pmdFieldName;
       if (!name) return;
       if (el.type === 'text') {
         el.addEventListener('input', () => onFieldChange(name, el.value));
@@ -161,8 +161,8 @@ export function renderPwaShadowPreview(
         el.addEventListener('change', () => onFieldChange(name, el.checked ? 'yes' : 'no'));
       } else if (el.type === 'radio') {
         el.addEventListener('change', () => {
-          if (el.checked && el.dataset.fieldValue) {
-            onFieldChange(name, el.dataset.fieldValue);
+          if (el.checked && el.dataset.pmdFieldValue) {
+            onFieldChange(name, el.dataset.pmdFieldValue);
           }
         });
       }

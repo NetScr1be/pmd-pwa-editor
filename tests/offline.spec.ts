@@ -128,3 +128,39 @@ test('the preview hides the file sections until asked', async ({ page }) => {
     await server.close();
   }
 });
+
+test('form answers reach the exported file, and clearing a field removes its entry', async ({ page }) => {
+  const server = await startSubpathServer();
+  const exportText = async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Export .pmd' }).click(),
+    ]);
+    return fs.readFileSync(await download.path(), 'utf8');
+  };
+  try {
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'Raw Container' }).click();
+    const before =
+      '%PMD-0.1\n%PMD:meta\ntitle: T\n%PMD:body\nName: :field{name=full-name}\n\n:check{name=day-1} Day 1\n\n' +
+      ':choice{name=lunch value=standard} Standard\n:choice{name=lunch value=none} None\n';
+    await page.locator('textarea.pmd-raw-view').fill(`${before}%PMD:end\n`);
+    await page.getByRole('button', { name: 'Basic Preview' }).click();
+
+    const name = page.locator('.pmd-preview-host input[type=text]');
+    await name.fill('Ada');
+    await page.locator('.pmd-preview-host input[type=checkbox]').check();
+    await page.locator('.pmd-preview-host input[type=radio]').nth(1).check();
+    expect(await exportText()).toBe(`${before}%PMD:form\nfull-name: Ada\nday-1: yes\nlunch: none\n%PMD:end\n`);
+
+    await name.fill('');
+    expect(await exportText()).toBe(`${before}%PMD:form\nday-1: yes\nlunch: none\n%PMD:end\n`);
+
+    await page.getByRole('button', { name: 'Author' }).click();
+    await page.getByRole('button', { name: 'Basic Preview' }).click();
+    await expect(page.locator('.pmd-preview-host input[type=checkbox]')).toBeChecked();
+    await expect(page.locator('.pmd-preview-host input[type=radio]').nth(1)).toBeChecked();
+  } finally {
+    await server.close();
+  }
+});
