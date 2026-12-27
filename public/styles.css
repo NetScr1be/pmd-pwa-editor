@@ -229,3 +229,79 @@ button:disabled {
 .pmd-hidden-input {
   display: none;
 }
+
+.pmd-tour {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pmd-tour-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pmd-tour-heading {
+  flex: 0 0 4.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pmd-tour-switch {
+  border-radius: 999px;
+}
+
+.pmd-tour-switch[aria-pressed="true"]::before {
+  content: "\2713\00a0";
+  content: "\2713\00a0" / ""; /* aria-pressed already says it aloud. */
+}
+
+.pmd-tour-part[aria-pressed="true"] {
+  background: #dbeafe;
+  border-color: var(--accent);
+}
+
+.pmd-tour-mistake[aria-pressed="true"] {
+  background: var(--err-bg);
+  border-color: var(--err-border);
+  color: #991b1b;
+}
+
+.pmd-tour-reset {
+  margin-left: auto;
+}
+
+.pmd-tour-note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* On a phone the buttons go in two rows that scroll sideways, and the status
+   pills give way, so the document keeps most of the screen. */
+@media (max-width: 480px) {
+  .pmd-pwa-pills {
+    display: none;
+  }
+
+  .pmd-tour-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .pmd-tour-row > * {
+    flex: 0 0 auto;
+  }
+
+  .pmd-tour-reset {
+    margin-left: 0;
+  }
+}
