@@ -20,6 +20,7 @@ fs.cpSync(publicDir, distDir, { recursive: true });
 await esbuild.build({
   entryPoints: [path.join(pwaRoot, 'src/app.ts')],
   bundle: true,
+  minify: true, // CodeMirror makes this five times larger than the editor alone.
   outfile: path.join(distDir, 'app.js'),
   format: 'esm',
   platform: 'browser',
