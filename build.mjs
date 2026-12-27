@@ -26,6 +26,7 @@ await esbuild.build({
   target: 'es2022',
   sourcemap: false,
   logLevel: 'info',
+  loader: { '.pmd': 'text' },
   // Real package.json version, not a literal, so the logger's provenance
   // string (see app.ts) can't go stale across releases.
   define: { __PWA_VERSION__: JSON.stringify(pkgVersion) },

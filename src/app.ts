@@ -21,6 +21,8 @@ import {
   type PmdWarningCode,
 } from '@pmd-tools/core';
 import { renderPwaShadowPreview } from './render/Preview.js';
+import TOUR_PMD from './pmd-protocol-tour.pmd';
+import { isSwitchOn, TOUR_SWITCHES, toggleSwitch, type TourSwitch } from './tour.js';
 import {
   openLocalPmdFile,
   saveOrDownloadPmdFile,
@@ -30,135 +32,9 @@ import {
 
 type EditorMode = 'author' | 'preview' | 'raw';
 
+const TOUR_HINT = 'Take a part out, or make a mistake on purpose. Press again to undo it.';
 const STARTER_FILE_NAME = 'pmd-protocol-tour.pmd';
 
-const STARTER_PMD = [
-  "%PMD-0.1",
-  "%PMD:meta",
-  "title: PMD-Tools — Portable Markdown 0.1 Protocol Tour",
-  "date: 2026-12-14",
-  "lang: en",
-  "subject: Self-contained Portable Markdown container specification and live test document",
-  "%PMD:body",
-  "![Portable Markdown 0.1 Container Architecture](asset:hero-banner)",
-  "",
-  "![PMD 0.1 Verified](asset:badge-pmd)",
-  "",
-  "# Portable Markdown (`PMD 0.1`) in Action {.hero-heading}",
-  "",
-  "**PMD-Tools** bundles ==metadata, Markdown prose, scoped CSS, embedded assets, layout snapshots, forms, comments, and signatures== inside a single offline-first `.pmd` file with **byte-for-byte round-trip preservation**.",
-  "",
-  "> **Try the Three Editor Modes Above:**",
-  "> - **Author:** Edit metadata fields (`title`, `date`, `lang`, `subject`) and Markdown body prose.",
-  "> - **Basic Preview:** View isolated Shadow DOM styling, inline `asset:<id>` vector graphics, and preserved section cards below.",
-  "> - **Raw Container:** Inspect the exact `.pmd` multipart envelope and verify untouched byte-for-byte preservation.",
-  "",
-  "---",
-  "",
-  "## Complete PMD 0.1 Protocol Anatomy",
-  "",
-  "| Order | Section Directive | Purpose & Behavior in PMD 0.1 |",
-  "| :--- | :--- | :--- |",
-  "| 0 | `%PMD-0.1` | **Magic Header:** Identifies the file as a UTF-8, LF-only Portable Markdown 0.1 container (no BOM or CRLF allowed). |",
-  "| 1 | `%PMD:meta` | **Document Metadata:** Ordered `key: value` header entries (`title`, `date`, `lang`, `subject`, or custom keys) synchronized with the top bar. |",
-  "| 2 | `%PMD:body` | **Markdown Content:** Primary CommonMark/GFM prose with `{.class}` attributes, `==highlights==`, `asset:<id>` embeds, and `\\%PMD:` escaping. |",
-  "| 3 | `%PMD:style` | **Scoped Stylesheet:** CSS rules applied exclusively inside the Shadow DOM preview without leaking to the host app. |",
-  "| 4 | `%PMD:asset <id> <mime> <enc>` | **Embedded Assets:** Self-contained `utf8` or `base64` payloads (like the SVG banner & badge above) referenced via `asset:<id>`. |",
-  "| 5 | `%PMD:layout` | **Precomputed Layout:** Opaque pagination snapshot preserved byte-for-byte; editing `meta` or `body` triggers a `Stale Layout` badge. |",
-  "| 6 | `%PMD:form` | **Interactive Form Schema:** Structured field definitions and responses carried inside the document and preserved untouched in Alpha. |",
-  "| 7 | `%PMD:comments` | **Embedded Annotations:** Threaded review notes and anchor ranges stored alongside the document without external sidecar files. |",
-  "| 8 | `%PMD:signature` | **Cryptographic Signature:** Integrity and authorship attestation block verified prior to closing the container. |",
-  "| 9 | `%PMD:end` | **End Marker:** Mandatory terminal boundary followed by a single LF newline; no bytes may appear after `%PMD:end`. |",
-  "",
-  "---",
-  "",
-  "## Directive Escaping & Round-Trip Checks",
-  "",
-  "Lines starting with `%PMD:` inside fenced code blocks or prose are escaped with a leading backslash (`\\%PMD:`) so they never split container sections:",
-  "",
-  "```text",
-  "\\%PMD-0.1",
-  "\\%PMD:meta",
-  "title: Escaped Directive Example",
-  "\\%PMD:end",
-  "```",
-  "",
-  "- [x] Parsed all 9 canonical PMD 0.1 container sections",
-  "- [x] Rendered embedded `utf8` SVG assets (`hero-banner` & `badge-pmd`) via `asset:<id>`",
-  "- [ ] Edit any word in **Author** mode to see the `Stale Layout` pill trigger automatically",
-  "%PMD:style",
-  ".pmd-preview-root {",
-  "  font-family: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;",
-  "  line-height: 1.65;",
-  "  color: #1e293b;",
-  "}",
-  ".pmd-meta-card {",
-  "  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);",
-  "  border: 1px solid #bfdbfe;",
-  "  border-left: 5px solid #2563eb;",
-  "  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);",
-  "}",
-  ".hero-heading {",
-  "  font-size: 1.65rem;",
-  "  color: #0f172a;",
-  "  border-bottom: 2px solid #2563eb;",
-  "  padding-bottom: 0.35em;",
-  "}",
-  "h2 {",
-  "  color: #1e3a8a;",
-  "  border-bottom: 1px solid #dbeafe;",
-  "  padding-bottom: 0.3em;",
-  "}",
-  "blockquote {",
-  "  border-left: 4px solid #2563eb;",
-  "  background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);",
-  "  padding: 0.8rem 1.1rem;",
-  "  margin: 1.1rem 0;",
-  "  border-radius: 0 8px 8px 0;",
-  "  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);",
-  "}",
-  "table {",
-  "  border-collapse: collapse;",
-  "  width: 100%;",
-  "  margin: 1rem 0;",
-  "  font-size: 0.92rem;",
-  "  border-radius: 8px;",
-  "  overflow: hidden;",
-  "}",
-  "th {",
-  "  background: #1e3a8a;",
-  "  color: #ffffff;",
-  "  font-weight: 600;",
-  "}",
-  "th, td {",
-  "  border: 1px solid #cbd5e1;",
-  "  padding: 0.55rem 0.8rem;",
-  "  text-align: left;",
-  "}",
-  "tr:nth-child(even) td {",
-  "  background: #f8fafc;",
-  "}",
-  "mark {",
-  "  background: #fef08a;",
-  "  color: #713f12;",
-  "  padding: 1px 5px;",
-  "  border-radius: 4px;",
-  "}",
-  "%PMD:asset hero-banner image/svg+xml utf8",
-  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"760\" height=\"148\" viewBox=\"0 0 760 148\"><defs><linearGradient id=\"bg\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#0f172a\"/><stop offset=\"55%\" stop-color=\"#1e3a8a\"/><stop offset=\"100%\" stop-color=\"#2563eb\"/></linearGradient></defs><rect width=\"760\" height=\"148\" rx=\"12\" fill=\"url(#bg)\"/><text x=\"28\" y=\"42\" font-family=\"sans-serif\" font-size=\"18\" font-weight=\"bold\" fill=\"#ffffff\">PORTABLE MARKDOWN (PMD 0.1) CONTAINER</text><text x=\"28\" y=\"64\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#bfdbfe\">Single-file UTF-8/LF envelope with scoped CSS, embedded assets, and byte-for-byte preservation</text><g font-family=\"monospace\" font-size=\"11\" font-weight=\"bold\"><rect x=\"28\" y=\"84\" width=\"74\" height=\"24\" rx=\"5\" fill=\"#3b82f6\"/><text x=\"65\" y=\"100\" fill=\"#fff\" text-anchor=\"middle\">:meta</text><rect x=\"110\" y=\"84\" width=\"74\" height=\"24\" rx=\"5\" fill=\"#3b82f6\"/><text x=\"147\" y=\"100\" fill=\"#fff\" text-anchor=\"middle\">:body</text><rect x=\"192\" y=\"84\" width=\"80\" height=\"24\" rx=\"5\" fill=\"#0ea5e9\"/><text x=\"232\" y=\"100\" fill=\"#fff\" text-anchor=\"middle\">:style</text><rect x=\"280\" y=\"84\" width=\"80\" height=\"24\" rx=\"5\" fill=\"#10b981\"/><text x=\"320\" y=\"100\" fill=\"#fff\" text-anchor=\"middle\">:asset</text><rect x=\"368\" y=\"84\" width=\"86\" height=\"24\" rx=\"5\" fill=\"#f59e0b\"/><text x=\"411\" y=\"100\" fill=\"#0f172a\" text-anchor=\"middle\">:layout</text><rect x=\"462\" y=\"84\" width=\"74\" height=\"24\" rx=\"5\" fill=\"#f59e0b\"/><text x=\"499\" y=\"100\" fill=\"#0f172a\" text-anchor=\"middle\">:form</text><rect x=\"544\" y=\"84\" width=\"94\" height=\"24\" rx=\"5\" fill=\"#f59e0b\"/><text x=\"591\" y=\"100\" fill=\"#0f172a\" text-anchor=\"middle\">:comments</text><rect x=\"646\" y=\"84\" width=\"92\" height=\"24\" rx=\"5\" fill=\"#f59e0b\"/><text x=\"692\" y=\"100\" fill=\"#0f172a\" text-anchor=\"middle\">:signature</text></g><text x=\"28\" y=\"130\" font-family=\"sans-serif\" font-size=\"11\" fill=\"#93c5fd\">Blue/Green: Active in Shadow DOM Preview  |  Amber: Preserved Byte-for-Byte in Alpha</text></svg>",
-  "%PMD:asset badge-pmd image/svg+xml utf8",
-  "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"168\" height=\"28\" viewBox=\"0 0 168 28\"><rect width=\"168\" height=\"28\" rx=\"6\" fill=\"#059669\"/><text x=\"84\" y=\"18\" font-family=\"sans-serif\" font-size=\"12\" font-weight=\"bold\" fill=\"#ffffff\" text-anchor=\"middle\">✓ ALL 9 SECTIONS LIVE</text></svg>",
-  "%PMD:layout",
-  "{\"engine\":\"pmd-layout-0.1\",\"pageSize\":\"A4\",\"pages\":1,\"checksum\":\"preserved-opaque-sample\"}",
-  "%PMD:form",
-  "{\"schemaVersion\":\"0.1\",\"fields\":[{\"id\":\"reviewer_ack\",\"type\":\"boolean\",\"label\":\"Protocol verified\",\"value\":true}]}",
-  "%PMD:comments",
-  "[{\"id\":\"c-01\",\"author\":\"system\",\"body\":\"Opaque sections remain untouched byte-for-byte during Author edits.\"}]",
-  "%PMD:signature",
-  "alg=ed25519; keyId=alpha-demo; sig=PRESERVED_OPAQUE_ALPHA_SIGNATURE_PLACEHOLDER",
-  "%PMD:end",
-  "",
-].join('\n');
 
 // __PWA_VERSION__ is injected at build time from package.json (build.mjs)
 // rather than hardcoded here, so this never goes stale across real releases
@@ -174,17 +50,22 @@ interface AppState {
   parseError: PmdParseError | null;
   warnings: readonly PmdWarningCode[];
   mode: EditorMode;
+  /** The tour's on/off buttons are for the tour document only. */
+  isTour: boolean;
+  tourNote: string;
   authLabel: string;
   fileHandle?: FileSystemFileHandleLike;
 }
 
 const state: AppState = {
   fileName: STARTER_FILE_NAME,
-  rawText: STARTER_PMD,
+  rawText: TOUR_PMD,
   parsedDoc: null,
   parseError: null,
   warnings: [],
-  mode: 'author',
+  mode: 'preview',
+  isTour: true,
+  tourNote: TOUR_HINT,
   authLabel: 'Alpha Local (NoOpAuth)',
 };
 
@@ -230,6 +111,7 @@ async function commitTransition(nextDoc: PmdDocument, nextWarnings: readonly Pmd
     return;
   }
   state.rawText = serialized.value;
+  refreshTourPanel();
   await persistSnapshot();
 }
 
@@ -298,6 +180,85 @@ function buildRecalculateBanner(): HTMLElement | null {
   });
   banner.append(message, button);
   return banner;
+}
+
+function pressTourSwitch(item: TourSwitch): void {
+  const next = toggleSwitch(state.rawText, item);
+  if (next === null) return;
+  const wasOn = isSwitchOn(state.rawText, item);
+  applyParsedText(next, state.fileName, state.fileHandle);
+  state.tourNote = wasOn ? item.offNote : item.onNote;
+  void persistSnapshot();
+  const rowScroll = [...document.querySelectorAll('.pmd-tour-row')].map((row) => row.scrollLeft);
+  renderKeepingScroll();
+  // The buttons were just redrawn: keep the pressed one in place and focused.
+  document.querySelectorAll('.pmd-tour-row').forEach((row, i) => {
+    row.scrollLeft = rowScroll[i] ?? 0;
+  });
+  [...document.querySelectorAll<HTMLElement>('.pmd-tour-switch')]
+    .find((button) => button.textContent === item.label)
+    ?.focus({ preventScroll: true });
+  scrollPreviewTo(item);
+}
+
+/** Brings the part a switch changed into view, inside the preview only. */
+function scrollPreviewTo(item: TourSwitch): void {
+  const host = document.querySelector<HTMLElement>('.pmd-preview-host');
+  const target = item.show && host?.shadowRoot?.querySelector(item.show);
+  if (!host || !target) return;
+  host.scrollTop += target.getBoundingClientRect().top - host.getBoundingClientRect().top - 16;
+}
+
+/** Redraws the tour's buttons, whose state is read from the document itself. */
+function refreshTourPanel(): void {
+  const host = document.querySelector<HTMLElement>('.pmd-tour-host');
+  if (!host) return;
+  host.replaceChildren();
+  if (!state.isTour) return;
+
+  const panel = document.createElement('section');
+  panel.className = 'pmd-tour';
+  panel.setAttribute('aria-label', 'Tour');
+  for (const [kind, heading] of [['part', 'Parts'], ['mistake', 'Mistakes']] as const) {
+    const row = document.createElement('div');
+    row.className = 'pmd-tour-row';
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', heading);
+    const label = document.createElement('span');
+    label.className = 'pmd-tour-heading';
+    label.textContent = heading;
+    row.appendChild(label);
+    for (const item of TOUR_SWITCHES.filter((s) => s.kind === kind)) {
+      const on = isSwitchOn(state.rawText, item);
+      const button = document.createElement('button');
+      button.className = `pmd-tour-switch pmd-tour-${kind}`;
+      button.textContent = item.label;
+      button.setAttribute('aria-pressed', String(on));
+      button.disabled = toggleSwitch(state.rawText, item) === null;
+      if (button.disabled) button.title = 'That part of the document is out, or was edited.';
+      button.addEventListener('click', () => pressTourSwitch(item));
+      row.appendChild(button);
+    }
+    if (kind === 'mistake') {
+      const reset = document.createElement('button');
+      reset.className = 'pmd-tour-reset';
+      reset.textContent = 'Start over';
+      reset.addEventListener('click', () => {
+        applyParsedText(TOUR_PMD, STARTER_FILE_NAME);
+        state.tourNote = TOUR_HINT;
+        void persistSnapshot();
+        render();
+      });
+      row.appendChild(reset);
+    }
+    panel.appendChild(row);
+  }
+  const note = document.createElement('p');
+  note.className = 'pmd-tour-note';
+  note.setAttribute('role', 'status');
+  note.textContent = state.tourNote;
+  panel.appendChild(note);
+  host.appendChild(panel);
 }
 
 /** Draws the page again without sending the reader back to the top of the preview. */
@@ -393,6 +354,7 @@ function render(): void {
     const file = await openLocalPmdFile(hiddenInput);
     if (!file) return;
     applyParsedText(file.content, file.fileName, file.handle);
+    state.isTour = false;
     await persistSnapshot();
     render();
   });
@@ -439,6 +401,9 @@ function render(): void {
   root.appendChild(document.createElement('div')).className = 'pmd-diagnostic-banner-host';
   refreshDiagnosticChrome();
 
+  root.appendChild(document.createElement('div')).className = 'pmd-tour-host';
+  refreshTourPanel();
+
   const workspace = document.createElement('main');
   workspace.className = 'pmd-workspace';
   root.appendChild(workspace);
@@ -477,6 +442,7 @@ function render(): void {
       }
       renderPills();
       refreshDiagnosticChrome();
+      refreshTourPanel();
     });
     wrap.append(textarea, errorEl);
     workspace.appendChild(wrap);
@@ -571,7 +537,7 @@ async function bootstrap(): Promise<void> {
   // normally implies). This is the public demo/outreach entry point --
   // a surprising "why am I seeing my old test content" is worse here
   // than losing unsaved edits on an unintentional reload.
-  applyParsedText(STARTER_PMD, STARTER_FILE_NAME);
+  applyParsedText(TOUR_PMD, STARTER_FILE_NAME);
 
   render();
   logger.info('PWA editor initialized');

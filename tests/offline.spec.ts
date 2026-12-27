@@ -62,6 +62,7 @@ test('Gate G-05: Offline PWA Boot, Edit & Export under subpath', async ({ page, 
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
 
+    await page.getByRole('button', { name: 'Author' }).click();
     const editor = page.locator('textarea.pmd-body-editor');
     await expect(editor).toBeVisible();
 
@@ -197,6 +198,58 @@ test('Recalculate is offered only when it helps, and fixes chained totals', asyn
     await expect(banner).toContainText('Nothing was changed');
     await page.getByRole('button', { name: 'Raw Container' }).click();
     await expect(page.locator('textarea.pmd-raw-view')).toHaveValue(circular);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the tour buttons switch each part and mistake on and off, and leave no trace', async ({ page }) => {
+  const server = await startSubpathServer();
+  const rawText = async () => {
+    await page.getByRole('button', { name: 'Raw Container' }).click();
+    const text = await page.locator('textarea.pmd-raw-view').inputValue();
+    await page.getByRole('button', { name: 'Basic Preview' }).click();
+    return text;
+  };
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  const errors = page.locator('.pmd-preview-host .pmd-table-errors li, .pmd-preview-host .pmd-body-errors li');
+  try {
+    await page.goto(server.url);
+    await expect(page.locator('.pmd-preview-host #order')).toBeVisible();
+    await expect(errors).toHaveCount(0);
+    const original = await rawText();
+
+    for (const [name, code] of [
+      ['Wrong total', 'wrong-value'],
+      ['Missing cell', 'bad-table'],
+      ['Unclosed :::', 'unclosed-directive'],
+      ['Repeated field', 'bad-field'],
+      ['Lost picture', 'unknown-asset'],
+      ['HTML code', 'raw-html'],
+    ] as const) {
+      await press(name);
+      await expect(errors).toHaveCount(1);
+      await expect(errors).toContainText(code);
+      await press(name);
+      expect(await rawText()).toBe(original);
+    }
+
+    const parts = ['Picture', 'Table', 'Form', 'Style'];
+    for (const name of parts) await press(name);
+    await expect(errors).toHaveCount(0);
+    await expect(page.locator('.pmd-preview-host #order')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Wrong total' })).toBeDisabled();
+    for (const name of [...parts].reverse()) await press(name);
+    expect(await rawText()).toBe(original);
+
+    await press('Wrong total');
+    await press('Recalculate');
+    await expect(page.getByRole('button', { name: 'Wrong total' })).toHaveAttribute('aria-pressed', 'false');
+    expect(await rawText()).toBe(original);
+
+    await press('Form');
+    await press('Start over');
+    expect(await rawText()).toBe(original);
   } finally {
     await server.close();
   }
