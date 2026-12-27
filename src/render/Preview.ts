@@ -16,7 +16,7 @@ import {
 } from '@pmd-tools/core';
 
 const CONTAINER_INSPECTOR_CSS = [
-  '.pmd-file-sections { max-width: 74ch; margin: 24px auto 8px auto; padding: 0 24px; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }',
+  '.pmd-file-sections { box-sizing: border-box; max-width: 74ch; margin: 24px auto 8px auto; padding: 0 24px; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }',
   '.pmd-file-sections > summary { display: inline-block; list-style: none; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; color: #0f172a; font-size: 14px; cursor: pointer; }',
   '.pmd-file-sections > summary::-webkit-details-marker { display: none; }',
   '.pmd-file-sections[open] .pmd-show-label, .pmd-file-sections:not([open]) .pmd-hide-label { display: none; }',
