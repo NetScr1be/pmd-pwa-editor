@@ -63,7 +63,7 @@ test('Gate G-05: Offline PWA Boot, Edit & Export under subpath', async ({ page, 
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     await page.getByRole('button', { name: 'Author' }).click();
-    const editor = page.locator('textarea.pmd-body-editor');
+    const editor = page.locator('.pmd-body-editor .cm-content');
     await expect(editor).toBeVisible();
 
     await editor.fill('# Offline Test\n\nEdited while offline.\n');
@@ -99,7 +99,7 @@ test('text boxes stay readable when the page is forced into dark mode', async ({
 
     for (const [mode, selector] of [
       ['Author', '.pmd-meta-field input'],
-      ['Author', 'textarea.pmd-body-editor'],
+      ['Author', '.pmd-body-editor'],
       ['Raw Container', 'textarea.pmd-raw-view'],
     ] as const) {
       await page.getByRole('button', { name: mode }).click();
@@ -250,6 +250,37 @@ test('the tour buttons switch each part and mistake on and off, and leave no tra
     await press('Form');
     await press('Start over');
     expect(await rawText()).toBe(original);
+  } finally {
+    await server.close();
+  }
+});
+
+test('Author underlines a bad line, explains it, and clears it once fixed', async ({ page }) => {
+  const server = await startSubpathServer();
+  const underlined = page.locator('.pmd-invalid-line');
+  const problems = page.locator('.pmd-problem-list li');
+  try {
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'Author' }).click();
+    await expect(page.locator('.cm-content')).toBeVisible();
+    await expect(underlined).toHaveCount(0);
+    await expect(problems).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Missing cell' }).click();
+    await expect(underlined).toBeInViewport();
+    await expect(underlined).toContainText('| Ink');
+    await expect(problems).toHaveText([/^Line \d+: .*3 cells, but the table has 4 columns/]);
+    await underlined.first().hover();
+    await expect(page.locator('.pmd-problem-tooltip')).toContainText('3 cells');
+
+    // Typing the price back in fixes it, and the tour button follows.
+    await underlined.first().click();
+    await page.keyboard.press('End');
+    for (let i = 0; i < ' 60.00 |'.length; i += 1) await page.keyboard.press('ArrowLeft');
+    await page.keyboard.type(' 30.00 |');
+    await expect(underlined).toHaveCount(0);
+    await expect(problems).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Missing cell' })).toHaveAttribute('aria-pressed', 'false');
   } finally {
     await server.close();
   }

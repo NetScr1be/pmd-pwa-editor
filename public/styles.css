@@ -171,15 +171,74 @@ button:disabled {
 .pmd-body-editor {
   flex: 1 1 auto;
   min-height: 260px;
-  width: 100%;
-  padding: 0.85rem;
+  display: flex;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.pmd-body-editor .cm-editor {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
   font-size: 0.92rem;
+}
+
+.pmd-body-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.pmd-body-editor .cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   line-height: 1.5;
-  resize: none;
-  box-sizing: border-box;
+}
+
+.pmd-body-editor .cm-content {
+  caret-color: var(--text);
+}
+
+.pmd-body-editor .cm-gutters {
+  background: var(--bg);
+  color: var(--muted);
+  border: none;
+}
+
+.pmd-invalid-line {
+  text-decoration: underline wavy var(--err-border);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+}
+
+.cm-tooltip.cm-tooltip-hover {
+  max-width: min(32rem, 90vw);
+  border: 1px solid var(--err-border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pmd-problem-tooltip {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  white-space: pre-line;
+}
+
+.pmd-problem-list {
+  flex: 0 0 auto;
+  max-height: 5.5rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.5rem 1.75rem;
+  border: 1px solid var(--err-border);
+  border-radius: 8px;
+  background: var(--err-bg);
+  color: #991b1b;
+  font-size: 0.85rem;
+}
+
+.pmd-problem-list:empty {
+  display: none;
 }
 
 .pmd-body-label {
@@ -289,6 +348,10 @@ button:disabled {
 @media (max-width: 480px) {
   .pmd-pwa-pills {
     display: none;
+  }
+
+  .pmd-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .pmd-tour-row {

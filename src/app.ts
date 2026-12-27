@@ -10,8 +10,10 @@ import {
   createAlphaAuthSlot,
   createLogger,
   getBodyFormulaMismatches,
+  getBodyProblems,
   parseDocument,
   recalculateBodyText,
+  resolveAssets,
   serializeDocument,
   updateBodySection,
   updateFormSection,
@@ -20,6 +22,7 @@ import {
   type PmdParseError,
   type PmdWarningCode,
 } from '@pmd-tools/core';
+import { createBodyEditor, scrollToFirstProblem } from './editor.js';
 import { renderPwaShadowPreview } from './render/Preview.js';
 import TOUR_PMD from './pmd-protocol-tour.pmd';
 import { isSwitchOn, TOUR_SWITCHES, toggleSwitch, type TourSwitch } from './tour.js';
@@ -491,30 +494,52 @@ function render(): void {
   bodyLabel.textContent =
     'Body (%PMD:body content only -- raw container markers are not written here; see Raw Container)';
 
-  const bodySection = state.parsedDoc.sections.find((s) => s.kind === 'body');
-  const textarea = document.createElement('textarea');
-  textarea.className = 'pmd-body-editor';
-  textarea.setAttribute('aria-label', 'Portable Markdown body');
-  textarea.value = typeof bodySection?.parsedData === 'string' ? bodySection.parsedData : '';
+  const editorHost = document.createElement('div');
+  editorHost.className = 'pmd-body-editor';
+  const problemList = document.createElement('ul');
+  problemList.className = 'pmd-problem-list';
+  problemList.setAttribute('aria-label', 'Problems');
   const bodyErrorEl = document.createElement('div');
   bodyErrorEl.className = 'pmd-body-edit-error';
-  textarea.addEventListener('input', () => {
-    if (!state.parsedDoc) return;
-    const normalized = textarea.value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-    const res = updateBodySection(state.parsedDoc, normalized);
-    if (res.ok) {
-      bodyErrorEl.textContent = '';
-      void commitTransition(res.value.document, res.value.warnings);
-    } else {
-      // Not committed -- the textarea still shows what was typed, but it
-      // won't be saved or survive a mode switch until this is fixed (same
-      // fix as the Obsidian plugin: the rejection used to be silent, so a
-      // stray unescaped "%PMD:" line looked like edits randomly reverting).
-      bodyErrorEl.textContent = `Not saved: ${res.error.message}`;
-    }
-  });
+  workspace.append(metaGrid, bodyLabel, editorHost, problemList, bodyErrorEl);
 
-  workspace.append(metaGrid, bodyLabel, textarea, bodyErrorEl);
+  const resolved = resolveAssets(state.parsedDoc);
+  const assets = resolved.ok ? resolved.value : undefined;
+  const answers = state.parsedDoc.sections.find((s) => s.kind === 'form')?.parsedData;
+  const answerMap = new Map<string, string>(
+    answers && typeof answers === 'object' && !Array.isArray(answers)
+      ? Object.entries(answers as Readonly<Record<string, string>>)
+      : [],
+  );
+  const findProblems = (text: string) => getBodyProblems(text, assets, answerMap);
+  const view = createBodyEditor(editorHost, {
+    text: currentBodyText(),
+    findProblems,
+    onProblems: (problems) => {
+      problemList.replaceChildren(
+        ...problems.map(({ line, message }) => {
+          const li = document.createElement('li');
+          li.textContent = line === null ? message : `Line ${line + 1}: ${message}`;
+          return li;
+        }),
+      );
+    },
+    onChange: (text) => {
+      if (!state.parsedDoc) return;
+      const res = updateBodySection(state.parsedDoc, text);
+      if (res.ok) {
+        bodyErrorEl.textContent = '';
+        void commitTransition(res.value.document, res.value.warnings);
+      } else {
+        // Not committed -- the editor still shows what was typed, but it
+        // won't be saved or survive a mode switch until this is fixed (same
+        // fix as the Obsidian plugin: the rejection used to be silent, so a
+        // stray unescaped "%PMD:" line looked like edits randomly reverting).
+        bodyErrorEl.textContent = `Not saved: ${res.error.message}`;
+      }
+    },
+  });
+  scrollToFirstProblem(view, findProblems(currentBodyText()));
 }
 
 async function bootstrap(): Promise<void> {
