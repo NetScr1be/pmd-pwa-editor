@@ -16,7 +16,11 @@ import {
 } from '@pmd-tools/core';
 
 const CONTAINER_INSPECTOR_CSS = [
-  '.pmd-container-showcase { max-width: 74ch; margin: 24px auto 8px auto; padding: 18px 20px; border-radius: 10px; border: 1px solid #cbd5e1; background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; box-sizing: border-box; }',
+  '.pmd-file-sections { max-width: 74ch; margin: 24px auto 8px auto; padding: 0 24px; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }',
+  '.pmd-file-sections > summary { display: inline-block; list-style: none; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; color: #0f172a; font-size: 14px; cursor: pointer; }',
+  '.pmd-file-sections > summary::-webkit-details-marker { display: none; }',
+  '.pmd-file-sections[open] .pmd-show-label, .pmd-file-sections:not([open]) .pmd-hide-label { display: none; }',
+  '.pmd-container-showcase { max-width: 74ch; margin: 12px 0 0 0; padding: 18px 20px; border-radius: 10px; border: 1px solid #cbd5e1; background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%); font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; box-sizing: border-box; }',
   '.pmd-showcase-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; }',
   '.pmd-showcase-title { margin: 0; font-size: 0.92rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: #1e3a8a; }',
   '.pmd-showcase-count { font-size: 0.78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; }',
@@ -96,10 +100,13 @@ function renderSectionCards(
 
   return [
     `<style>${CONTAINER_INSPECTOR_CSS}</style>`,
+    '<details class="pmd-file-sections">',
+    '<summary><span class="pmd-show-label">Show file sections</span><span class="pmd-hide-label">Hide file sections</span></summary>',
     '<section class="pmd-container-showcase" aria-label="PMD Container Sections">',
     `<div class="pmd-showcase-header"><h3 class="pmd-showcase-title">PMD Container Sections</h3><span class="pmd-showcase-count">${documentNode.sections.length} Sections + Magic/End</span></div>`,
     `<div class="pmd-showcase-grid">${cards}</div>`,
     '</section>',
+    '</details>',
   ].join('');
 }
 

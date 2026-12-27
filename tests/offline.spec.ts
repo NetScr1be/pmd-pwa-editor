@@ -87,3 +87,44 @@ test('Gate G-05: Offline PWA Boot, Edit & Export under subpath', async ({ page, 
     await server.close();
   }
 });
+
+test('text boxes stay readable when the page is forced into dark mode', async ({ page }) => {
+  const server = await startSubpathServer();
+  try {
+    await page.goto(server.url);
+    await page.addStyleTag({ content: ':root { color-scheme: dark !important; }' });
+    const dark = 'rgb(15, 23, 42)';
+    const white = 'rgb(255, 255, 255)';
+
+    for (const [mode, selector] of [
+      ['Author', '.pmd-meta-field input'],
+      ['Author', 'textarea.pmd-body-editor'],
+      ['Raw Container', 'textarea.pmd-raw-view'],
+    ] as const) {
+      await page.getByRole('button', { name: mode }).click();
+      const box = page.locator(selector).first();
+      await expect(box).toHaveCSS('color', dark);
+      await expect(box).toHaveCSS('background-color', white);
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+test('the preview hides the file sections until asked', async ({ page }) => {
+  const server = await startSubpathServer();
+  try {
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'Basic Preview' }).click();
+    const sections = page.getByRole('region', { name: 'PMD Container Sections' });
+
+    await expect(page.getByText('Show file sections')).toBeVisible();
+    await expect(sections).toBeHidden();
+    await page.getByText('Show file sections').click();
+    await expect(sections).toBeVisible();
+    await page.getByText('Hide file sections').click();
+    await expect(sections).toBeHidden();
+  } finally {
+    await server.close();
+  }
+});
