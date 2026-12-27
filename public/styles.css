@@ -105,6 +105,24 @@ button:disabled {
   background: var(--err-bg);
 }
 
+.pmd-recalculate-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--text);
+}
+
+.pmd-recalculate-banner > span {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
 .pmd-workspace {
   display: flex;
   flex-direction: column;

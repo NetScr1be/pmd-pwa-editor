@@ -9,7 +9,9 @@
 import {
   createAlphaAuthSlot,
   createLogger,
+  getBodyFormulaMismatches,
   parseDocument,
+  recalculateBodyText,
   serializeDocument,
   updateBodySection,
   updateFormSection,
@@ -255,6 +257,57 @@ function commitFieldChange(name: string, value: string): void {
   }
 }
 
+function currentBodyText(): string {
+  const body = state.parsedDoc?.sections.find((s) => s.kind === 'body')?.parsedData;
+  return typeof body === 'string' ? body : '';
+}
+
+/**
+ * The offer to recalculate out-of-date table values, or null when pressing it
+ * would change nothing. A circular formula still gets the button: pressing it
+ * explains the problem. No count is given, because fixing one value can put
+ * the ones that depend on it out of date.
+ */
+function buildRecalculateBanner(): HTMLElement | null {
+  const bodyText = currentBodyText();
+  if (getBodyFormulaMismatches(bodyText).length === 0) return null;
+  const recalculated = recalculateBodyText(bodyText);
+  if (recalculated.ok && recalculated.value === bodyText) return null;
+
+  const banner = document.createElement('div');
+  banner.className = 'pmd-recalculate-banner';
+  banner.setAttribute('role', 'status');
+  const message = document.createElement('span');
+  message.textContent = 'Some calculated values in this document are out of date.';
+  const button = document.createElement('button');
+  button.className = 'is-primary';
+  button.textContent = 'Recalculate';
+  button.addEventListener('click', () => {
+    if (!recalculated.ok) {
+      message.textContent = "These formulas refer to each other, so they can't be calculated. Nothing was changed.";
+      return;
+    }
+    if (!state.parsedDoc) return;
+    const res = updateBodySection(state.parsedDoc, recalculated.value);
+    if (!res.ok) {
+      logger.error(`Recalculate commit rejected: ${res.error.code}`);
+      return;
+    }
+    void commitTransition(res.value.document, res.value.warnings);
+    renderKeepingScroll();
+  });
+  banner.append(message, button);
+  return banner;
+}
+
+/** Draws the page again without sending the reader back to the top of the preview. */
+function renderKeepingScroll(): void {
+  const scrollTop = document.querySelector('.pmd-preview-host')?.scrollTop ?? 0;
+  render();
+  const host = document.querySelector('.pmd-preview-host');
+  if (host) host.scrollTop = scrollTop;
+}
+
 /**
  * Updates the diagnostic banner, the mode tabs' disabled state, and the
  * Export button's disabled state in place, without a full `render()` (same
@@ -431,6 +484,8 @@ function render(): void {
   }
 
   if (state.mode === 'preview') {
+    const recalculateBanner = buildRecalculateBanner();
+    if (recalculateBanner) workspace.appendChild(recalculateBanner);
     const host = document.createElement('div');
     host.className = 'pmd-preview-host';
     renderPwaShadowPreview(host, state.parsedDoc, state.warnings, commitFieldChange);

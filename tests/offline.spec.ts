@@ -164,3 +164,40 @@ test('form answers reach the exported file, and clearing a field removes its ent
     await server.close();
   }
 });
+
+const TABLE_DOC = (total: string, tax: string, totalFormula = 'sum(above)') =>
+  `%PMD-0.1\n%PMD:meta\ntitle: T\n%PMD:body\n::: table\n:: column {name=item}\n:: column {name=net type=number decimals=2}\n` +
+  `| Item | Net |\n|--|--:|\n| Paper | 54.00 |\n| Ink | 46.00 |\n| Total | ${total} | {name=total for=net is="${totalFormula}"}\n` +
+  `| Tax | ${tax} | {name=tax for=net is="total * 0.1"}\n:::\n%PMD:end\n`;
+
+test('Recalculate is offered only when it helps, and fixes chained totals', async ({ page }) => {
+  const server = await startSubpathServer();
+  const banner = page.locator('.pmd-recalculate-banner');
+  const load = async (text: string) => {
+    await page.getByRole('button', { name: 'Raw Container' }).click();
+    await page.locator('textarea.pmd-raw-view').fill(text);
+    await page.getByRole('button', { name: 'Basic Preview' }).click();
+  };
+  try {
+    await page.goto(server.url);
+    await load(TABLE_DOC('100.00', '10.00'));
+    await expect(page.locator('.pmd-preview-host table')).toBeVisible();
+    await expect(banner).toHaveCount(0);
+
+    await load(TABLE_DOC('90.00', '9.00'));
+    await expect(page.locator('.pmd-preview-host .pmd-table-errors')).toHaveCSS('color', 'rgb(140, 29, 24)');
+    await page.getByRole('button', { name: 'Recalculate' }).click();
+    await expect(banner).toHaveCount(0);
+    await page.getByRole('button', { name: 'Raw Container' }).click();
+    await expect(page.locator('textarea.pmd-raw-view')).toHaveValue(TABLE_DOC('100.00', '10.00'));
+
+    const circular = TABLE_DOC('90.00', '10.00', 'tax + 1');
+    await load(circular);
+    await page.getByRole('button', { name: 'Recalculate' }).click();
+    await expect(banner).toContainText('Nothing was changed');
+    await page.getByRole('button', { name: 'Raw Container' }).click();
+    await expect(page.locator('textarea.pmd-raw-view')).toHaveValue(circular);
+  } finally {
+    await server.close();
+  }
+});

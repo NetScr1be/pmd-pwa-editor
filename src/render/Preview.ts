@@ -144,7 +144,9 @@ export function renderPwaShadowPreview(
   }
 
   const parsed = new DOMParser().parseFromString(html + renderSectionCards(documentNode, assets), "text/html");
-  shadow.replaceChildren(...Array.from(parsed.body.childNodes));
+  // The parser moves the leading <style> tags into <head>. Without them the
+  // preview has no styles at all, and errors aren't red.
+  shadow.replaceChildren(...Array.from(parsed.head.childNodes), ...Array.from(parsed.body.childNodes));
 
   // Wire up the real `<input>`/checkbox/radio elements `buildShadowPreviewContent`
   // renders for `:field`/`:check`/`:choice` (same fix as the Obsidian plugin:
